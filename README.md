@@ -7,16 +7,8 @@ Portable agent skills and matching review subagents for Claude Code, OpenCode, a
 ### Core Skills
 
 - `skills/review-work/SKILL.md`: multi-specialist code review skill
-- `skills/goodreview/SKILL.md`: portable multi-specialist code review using generic subagents
-- `skills/goodreview-pr-reply/SKILL.md`: post a goodreview report to a pull request as an overview comment and inline review comments
 - `skills/scratchpad/SKILL.md`: gitignored temporary project scratchpad workflow
 - `skills/git/SKILL.md`: git commit and pull request workflow commands
-- `skills/inspector/SKILL.md`: OpenSpec inspection and reconciliation workflows
-- `skills/inspector-review-update/SKILL.md`: OpenSpec quick review + auto-patch (`--ask` or `--auto` for design questions)
-- `skills/implement-openspec-changes/SKILL.md`: apply, verify, review, and commit OpenSpec changes via subagents
-- `skills/openspec-ship/SKILL.md`: rebase, apply, verify, review, archive, commit, and open one draft PR for OpenSpec changes
-- `skills/openspec-to-tickets/SKILL.md`: break OpenSpec changes into tracer-bullet tickets on GitHub, Linear, Jira, or local markdown
-- `skills/openspec-ship-tickets/SKILL.md`: ship openspec-to-tickets tickets one pipeline per ticket, serially or in parallel child threads/orbs, then one draft PR
 - `skills/document/SKILL.md`: focused documentation generation (inline, API, guide, external)
 - `skills/understand/SKILL.md`: multi-specialist codebase understanding analysis
 - `skills/elixir-genius/SKILL.md`: Elixir/Phoenix/LiveView architecture and best practices
@@ -118,19 +110,19 @@ npx skills add agoodway/skills --list
 Install the primary skills into the current project for Claude Code, OpenCode, and Codex:
 
 ```bash
-npx skills add agoodway/skills --skill review-work --skill goodreview --skill scratchpad --skill git --skill inspector --skill inspector-review-update --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex
+npx skills add agoodway/skills --skill review-work --skill scratchpad --skill git --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex
 ```
 
 Install globally instead:
 
 ```bash
-npx skills add agoodway/skills --skill review-work --skill goodreview --skill scratchpad --skill git --skill inspector --skill inspector-review-update --skill document --skill understand --skill elixir-genius -g -a claude-code -a opencode -a codex -y
+npx skills add agoodway/skills --skill review-work --skill scratchpad --skill git --skill document --skill understand --skill elixir-genius -g -a claude-code -a opencode -a codex -y
 ```
 
 Install from a local checkout:
 
 ```bash
-npx skills add /path/to/skills --skill review-work --skill goodreview --skill scratchpad --skill git --skill inspector --skill inspector-review-update --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex
+npx skills add /path/to/skills --skill review-work --skill scratchpad --skill git --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex
 ```
 
 Install all skills from this repository:
@@ -142,7 +134,7 @@ npx skills add agoodway/skills --skill '*' -a claude-code -a opencode -a codex
 Use `--copy` if you want copied files instead of symlinks:
 
 ```bash
-npx skills add agoodway/skills --skill review-work --skill goodreview --skill scratchpad --skill git --skill inspector --skill inspector-review-update --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex --copy
+npx skills add agoodway/skills --skill review-work --skill scratchpad --skill git --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex --copy
 ```
 
 ## Skill Install Locations
@@ -238,7 +230,7 @@ EOF
 Install the skill globally and install all three agent sets globally from a temporary repository checkout:
 
 ```bash
-npx skills add agoodway/skills --skill review-work --skill goodreview --skill scratchpad --skill git --skill inspector --skill inspector-review-update --skill document --skill understand --skill elixir-genius -g -a claude-code -a opencode -a codex -y
+npx skills add agoodway/skills --skill review-work --skill scratchpad --skill git --skill document --skill understand --skill elixir-genius -g -a claude-code -a opencode -a codex -y
 tmpdir=$(mktemp -d)
 git clone https://github.com/agoodway/skills.git "$tmpdir/skills"
 mkdir -p ~/.claude/agents ~/.config/opencode/agents ~/.codex/agents
@@ -250,7 +242,7 @@ cp "$tmpdir/skills"/agents/codex/*.toml ~/.codex/agents/
 For a single project, run this from that project root:
 
 ```bash
-npx skills add agoodway/skills --skill review-work --skill goodreview --skill scratchpad --skill git --skill inspector --skill inspector-review-update --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex
+npx skills add agoodway/skills --skill review-work --skill scratchpad --skill git --skill document --skill understand --skill elixir-genius -a claude-code -a opencode -a codex
 tmpdir=$(mktemp -d)
 git clone https://github.com/agoodway/skills.git "$tmpdir/skills"
 mkdir -p .claude/agents .opencode/agents .codex/agents
@@ -291,35 +283,22 @@ Ask your runtime to run the skill:
 
 ```text
 /review-work
-/goodreview
 /scratchpad bootstrap
 /git help
-/inspector help
-/inspector-review-update [change-id] --ask
-/inspector-review-update [change-id] --auto
-/implement-openspec-changes [change-id ...]
-/openspec-ship [change-id ...]
 /document lib/my_app/accounts.ex inline
 /understand authentication system
 /elixir-genius
 ```
 
-Or focus the review on a path or area, or give `goodreview` a base ref to review committed work:
+Or focus the review on a path or area:
 
 ```text
 /review-work lib/my_app/accounts
 /review-work frontend settings modal
 /review-work docs setup guide
-/goodreview lib/my_app/accounts
-/goodreview frontend settings modal
-/goodreview main
 ```
 
 The skill gathers git context, selects specialists based on changed files, launches matching agents where supported, runs a Codex fresh-eyes/meta-analysis pass when available, and returns a prioritized review report.
-
-`/goodreview` is the portable engine: it selects roles by what the change puts at risk, launches generic subagents with skill-owned briefs, has a second model try to refute each finding, and prints a verdict-first report of what survived. It does not require named custom agents. Pass a base ref (`/goodreview main`) to review committed work. Fresh Eyes and verification run on a model other than the host: Claude hosts use Codex MCP or the Grok CLI, Codex hosts use the Grok or Claude CLI, and Grok hosts use Codex MCP or the Claude CLI. If no external provider is usable, the skill falls back to a generic or separately labeled host pass.
-
-After a review, `/goodreview-pr-reply [selection prompt]` posts the report to the branch's pull request as one review: an overview comment plus an inline comment per finding. The prompt picks which findings to post (`/goodreview-pr-reply blockers only`); the skill shows the draft and waits for approval before posting.
 
 ## Notes
 
