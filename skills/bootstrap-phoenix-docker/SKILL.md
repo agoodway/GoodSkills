@@ -59,13 +59,56 @@ if config_env() == :prod do
 end
 ```
 
-### 3. Build Docker Image
+### 3. Record the Deployed Commit
 
-```bash
-docker build -t my_app:latest .
+Bake the git commit SHA into the image as `/app/REVISION`, so the running app can report which commit is deployed. `bootstrap-openapi` serves it at `GET /api/v1/version`. Builds without the build arg get `unknown`.
+
+Edit the generated `Dockerfile`:
+
+1. Add the global default next to the other top-level `ARG`s:
+
+   ```dockerfile
+   ARG GIT_SHA=unknown
+   ```
+
+2. In the builder stage, redeclare it right after `RUN mix release` and write the file. Every `RUN` after an `ARG` rebuilds when its value changes, so declaring it here keeps the deps and compile layers cached across commits:
+
+   ```dockerfile
+   RUN mix release
+
+   ARG GIT_SHA
+   RUN echo -n "${GIT_SHA}" > /app/REVISION
+   ```
+
+3. In the final stage, copy it in after the release:
+
+   ```dockerfile
+   COPY --from=builder --chown=nobody:root /app/_build/${MIX_ENV}/rel/my_app ./
+   COPY --from=builder --chown=nobody:root /app/REVISION /app/REVISION
+   ```
+
+The paths assume the generated layout (`WORKDIR /app` in both stages). If the builder uses another `WORKDIR` (a monorepo, say `/workspace/app`), write and copy from that directory. The runtime path stays `/app/REVISION`.
+
+Then make the deploy pass the SHA. Add or update the `deploy` recipe in the project's `justfile`:
+
+```just
+# Deploy to Fly.io with the current commit recorded in the image
+deploy:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    GIT_SHA="$(git rev-parse HEAD)"
+    fly deploy --build-arg "GIT_SHA=${GIT_SHA}"
 ```
 
-### 4. Run Container
+Keep any flags an existing recipe already passes (`--config`, `--dockerfile`, `--build-secret`) and append `--build-arg`. With no `justfile` and no Fly, the `docker build` command in step 4 passes the same build arg.
+
+### 4. Build Docker Image
+
+```bash
+docker build --build-arg "GIT_SHA=$(git rev-parse HEAD)" -t my_app:latest .
+```
+
+### 5. Run Container
 
 ```bash
 # Generate a secret
@@ -80,7 +123,7 @@ docker run -d \
   my_app:latest
 ```
 
-### 5. Run Migrations
+### 6. Run Migrations
 
 Before starting the app or as part of deployment:
 
