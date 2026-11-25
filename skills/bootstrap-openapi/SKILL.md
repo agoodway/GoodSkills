@@ -12,6 +12,7 @@ Set up OpenAPI documentation with authentication and authorization in a Phoenix 
 - API key authentication (pk_/sk_ tokens) scoped to user+account
 - Read/write access control
 - CORS configuration
+- `GET /api/v1/version` reporting the deployed git commit
 - TypeScript type generation support
 
 **Prerequisites:** This command assumes you have an existing Phoenix project. If not, run `/bootstrap-phoenix` first.
@@ -697,6 +698,8 @@ defmodule APP_NAMEWeb.Router do
   scope "/api/v1", APP_NAMEWeb.Api.V1, as: :api_v1 do
     pipe_through :api_authenticated
 
+    get "/version", VersionController, :show
+
     # Add your read-only routes here
     # get "/resources", ResourceController, :index
     # get "/resources/:id", ResourceController, :show
@@ -842,6 +845,138 @@ if config_env() == :prod do
 end
 ```
 
+## Phase 12: Version Endpoint
+
+`GET /api/v1/version` returns `{"sha": "<commit>"}` for the running app. Any valid API key can call it; the route sits in the read scope from 9.1. The SHA comes from `/app/REVISION`, which the Docker build writes from the `GIT_SHA` build arg (see `bootstrap-phoenix-docker`, step 3). In dev it falls back to `git rev-parse HEAD`. Anywhere else without the file (test, an image built without the arg) it returns `"unknown"`.
+
+### 12.1 Create Version Controller
+
+**File:** `lib/APP_NAME_web/controllers/api/v1/version_controller.ex`
+
+```elixir
+defmodule APP_NAMEWeb.Api.V1.VersionController do
+  @moduledoc """
+  Reports the git commit SHA of the running deploy.
+  """
+  use APP_NAMEWeb, :controller
+  use OpenApiSpex.ControllerSpecs
+
+  alias OpenApiSpex.Schema
+
+  @revision_path "/app/REVISION"
+
+  tags ["System"]
+
+  operation :show,
+    summary: "Get deployed version",
+    responses: [
+      ok:
+        {"Deployed version", "application/json",
+         %Schema{
+           type: :object,
+           properties: %{
+             sha: %Schema{type: :string, description: "Deployed git commit SHA"}
+           },
+           required: [:sha]
+         }},
+      unauthorized:
+        {"Unauthorized", "application/json",
+         %Schema{
+           type: :object,
+           properties: %{
+             errors: %Schema{
+               type: :object,
+               properties: %{detail: %Schema{type: :string}}
+             }
+           }
+         }}
+    ],
+    security: [%{"bearerAuth" => []}]
+
+  @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def show(conn, _params) do
+    json(conn, %{sha: deployed_sha()})
+  end
+
+  @spec deployed_sha() :: String.t()
+  defp deployed_sha do
+    revision_file_sha() || dev_git_sha() || "unknown"
+  end
+
+  @spec revision_file_sha() :: String.t() | nil
+  defp revision_file_sha do
+    with {:ok, contents} <- File.read(@revision_path),
+         sha when sha != "" <- String.trim(contents) do
+      sha
+    else
+      _ -> nil
+    end
+  end
+
+  # Mix is absent in releases, so check it is loaded before asking for the env.
+  @spec dev_git_sha() :: String.t() | nil
+  defp dev_git_sha do
+    with true <- Code.ensure_loaded?(Mix) and Mix.env() == :dev,
+         git when is_binary(git) <- System.find_executable("git"),
+         {sha, 0} <- System.cmd(git, ["rev-parse", "HEAD"], stderr_to_stdout: true) do
+      String.trim(sha)
+    else
+      _ -> nil
+    end
+  end
+end
+```
+
+### 12.2 Create Version Controller Test
+
+**File:** `test/APP_NAME_web/controllers/api/v1/version_controller_test.exs`
+
+```elixir
+defmodule APP_NAMEWeb.Api.V1.VersionControllerTest do
+  use APP_NAMEWeb.ConnCase, async: true
+
+  import APP_NAME.AccountsFixtures
+
+  alias APP_NAME.Accounts
+  alias APP_NAMEWeb.Api.V1.VersionController
+
+  setup %{conn: conn} do
+    user = user_fixture()
+    {:ok, account} = Accounts.create_account(user, %{name: "Test Account"})
+    account_user = Accounts.get_account_user(user, account)
+
+    {:ok, {_api_key, token}} =
+      Accounts.create_api_key(account_user, %{name: "Test Key", type: :public})
+
+    %{conn: put_req_header(conn, "accept", "application/json"), token: token}
+  end
+
+  describe "GET /api/v1/version" do
+    test "returns 401 without a token", %{conn: conn} do
+      conn = get(conn, ~p"/api/v1/version")
+
+      assert json_response(conn, 401)
+    end
+
+    test "returns the sha with a public key", %{conn: conn, token: token} do
+      conn =
+        conn
+        |> put_req_header("authorization", "Bearer #{token}")
+        |> get(~p"/api/v1/version")
+
+      assert %{"sha" => sha} = json_response(conn, 200)
+      assert is_binary(sha) and sha != ""
+    end
+
+    test "documents bearer auth" do
+      assert %{security: [%{"bearerAuth" => []}]} = VersionController.open_api_operation(:show)
+    end
+  end
+end
+```
+
+The test runs without `/app/REVISION` and outside dev, so the sha is `"unknown"`; the assertion accepts any non-empty string so it also passes inside a built image.
+
 ## Installation & Verification
 
 After creating all files, run:
@@ -877,7 +1012,9 @@ After running this command, you should have:
 - [ ] Router configured with dual auth (session + API key)
 - [ ] Error handling (FallbackController, ErrorJSON, ChangesetJSON)
 - [ ] CORS configuration
-- [ ] Swagger UI accessible at `/api/v1/docs`
+- [ ] VersionController with OpenApiSpex operation, routed at `GET /api/v1/version` in the `:api_authenticated` scope
+- [ ] Version controller test passing (401 without a token, 200 with `sha` when a key is sent)
+- [ ] Swagger UI accessible at `/api/v1/docs`, listing `/api/v1/version` under "System"
 
 ## Data Model Reference
 
@@ -989,6 +1126,7 @@ end
 - **Web Register**: `http://localhost:4000/users/register`
 - **Swagger UI**: `http://localhost:4000/api/v1/docs`
 - **OpenAPI JSON**: `http://localhost:4000/api/v1/openapi`
+- **Deployed version**: `http://localhost:4000/api/v1/version` (any API key; returns `{"sha": "..."}`)
 
 ### Authentication Header
 ```
