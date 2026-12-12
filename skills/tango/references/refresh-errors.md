@@ -31,7 +31,7 @@ For an active row without a refresh token, explicit refresh returns `:no_refresh
 | `:no_refresh_token`, `:refresh_not_allowed`, `:provider_not_found`, `:invalid_config`, `:persistence_failed`, `:transaction_failed` | `:local` |
 | Any unknown term, including legacy strings or malformed tagged tuples | `:local` |
 
-`from_response(status, headers, body)` gives HTTP 429, 408 and 5xx precedence over an `invalid_grant` body. Other 4xx may produce an allowlisted OAuth code. A binary body is decoded once and accepted only as an object; HTML, scalars, double-encoded objects and unknown codes retain the HTTP status. `from_transport/1` maps `:timeout`/`:etimedout` to timeout, all other transport details to network error.
+`from_response(status, headers, body)` gives HTTP 429, 408 and 5xx precedence over an `invalid_grant` body. Other 4xx may produce an allowlisted OAuth code. Since 0.4.2, an `error` written as `"code: reason"` (for example `"invalid_client: Invalid client_id or client_secret"`) is classified by its leading code; the reason is discarded, and a refresh `invalid_grant` with a reason expires the connection. A binary body is decoded once and accepted only as an object; HTML, scalars, double-encoded objects and unknown codes retain the HTTP status. `from_transport/1` maps `:timeout`/`:etimedout` to timeout, all other transport details to network error.
 
 `Retry-After` uses the first case-insensitive header name and accepts only a complete decimal digit string, including zero. Dates, signs, floats and mixed text produce nil. The reason keeps the parsed value; `backoff_seconds/1` caps it at 3600 seconds, otherwise defaults to 300.
 

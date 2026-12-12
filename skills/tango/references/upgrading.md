@@ -12,6 +12,8 @@ A dependency bump does not change the database. `mix tango.setup` generated an i
 | 0.3.0         | V03            | none                                                                                                                        |
 | 0.4.0         | original V04   | `tango_authorizations.provider_data` and its object check                                                                   |
 | 0.4.1         | revised V04    | Adds completion mode columns/checks to sessions and candidates; marker remains 4, physical shape required for every install |
+| 0.4.2-0.4.3   | revised V04    | none                                                                                                                        |
+| 0.4.4         | revised V04    | none; undecryptable credentials now fail on load instead of loading as `:error` (see below)                                |
 
 This map describes source/schema compatibility, not publication status. Confirm against the installed release's `lib/tango/migration.ex` `versions:` list and `priv/repo/sql/versions/` when in doubt.
 
@@ -29,7 +31,7 @@ SELECT obj_description('public.tango_providers'::regclass);
 
 Use the configured `schema_prefix` instead of `public` when set. `Tango.Migration.migrated_version/1` reads the same marker but only inside a migration (it uses the migration runner's repo).
 
-A local version string does not prove Hex publication. Verify the target is published before pinning a Hex dependency such as `{:tango, "~> 0.4.1"}`; otherwise use the explicitly chosen path/git source for provisional testing, never commit a temporary absolute path, and treat local results as provisional adoption. Publication, tags, pushes, and commits need their own authorization.
+A local version string does not prove Hex publication. Verify the target is published before pinning a Hex dependency such as `{:tango, "~> 0.4.4"}`; otherwise use the explicitly chosen path/git source for provisional testing, never commit a temporary absolute path, and treat local results as provisional adoption. Publication, tags, pushes, and commits need their own authorization.
 
 ## Ordered procedure
 
@@ -62,6 +64,16 @@ Without Ecto migrations, copy each missing `deps/tango/priv/repo/sql/versions/vN
 ```sql
 COMMENT ON TABLE "public".tango_providers IS 'Tango version=4';
 ```
+
+## Upgrade to 0.4.4
+
+No DDL from 0.4.1: 0.4.2 through 0.4.4 keep revised V04. 0.4.4 works around Cloak's AES-GCM cipher reporting a failed authentication check as a successful decryption of the atom `:error`. Earlier releases loaded tampered or wrong-key ciphertext into `access_token`, `refresh_token`, and `client_secret` as `:error`, and an undecryptable refresh token still counted as refreshable.
+
+- `Tango.Vault.decrypt/1` returns `{:ok, plaintext}` or `{:error, :decryption_failed}`. Earlier releases returned exception message strings that could contain the ciphertext; match the atom, never message text.
+- `Tango.Vault.decrypt!/1` raises `Tango.Vault.DecryptionError`, whose message never includes the ciphertext. Operational errors such as `Cloak.VaultNotStarted` raise from both functions.
+- `EncryptedBinary.load/1` returns `:error`, so Ecto raises `ArgumentError` ("cannot load ... as type Tango.Types.EncryptedBinary") and one undecryptable row fails the whole query, including `refresh_expiring_connections/0` batches that preload providers. The message includes the stored value; keep it out of logs and error reports.
+
+Before upgrading, confirm the configured `encryption_key` is the one the stored rows were written with. Rows that loaded silently as `:error` on 0.4.3 or earlier now raise; revoke and reauthorize them.
 
 ## Upgrade to 0.4.1 and revised V04
 

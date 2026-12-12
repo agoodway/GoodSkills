@@ -9,12 +9,12 @@ Add Tango to an existing Phoenix application. Check what is already installed fi
 
 ## Install
 
-Add the requested released, git, or path dependency. Verify Hex availability before choosing 0.4.1; a local 0.4.1 checkout may be unpublished. The example below applies only after verifying publication of that release. For provisional local adoption, follow [upgrading.md](upgrading.md) and preserve the requested source.
+Add the requested released, git, or path dependency. 0.4.4 is the latest published release; a local checkout with a newer version string may be unpublished, so verify Hex availability before pinning it. For provisional local adoption, follow [upgrading.md](upgrading.md) and preserve the requested source.
 
 ```elixir
 def deps do
   [
-    {:tango, "~> 0.4.1"}
+    {:tango, "~> 0.4.4"}
   ]
 end
 ```
