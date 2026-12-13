@@ -34,6 +34,7 @@ npx skills add agoodway/GoodSkills --skill tango
 | `api`           | Mount `Tango.API.Router` with API key, tenant, and CORS settings                           |
 | `liveview`      | Add `Tango.Live.OAuthComponent` and the `TangoOAuth` JS hook                               |
 | `connections`   | Credential-free info, generation locks, refresh policy and tenant-scoped revoke            |
+| `erasure`       | Managed retirement, attempt invalidation, credential erasure and verified absence          |
 | `testing`       | Consumer provider/connection fixtures with explicit nullable fields                        |
 | `upgrade`       | Release-to-schema map, pinned migrations, verification, and rollback                       |
 | `debug`         | Diagnose error atoms, origin/repo mismatches, and missing callbacks                        |

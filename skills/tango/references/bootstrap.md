@@ -9,12 +9,12 @@ Add Tango to an existing Phoenix application. Check what is already installed fi
 
 ## Install
 
-Add the requested released, git, or path dependency. 0.4.4 is the latest published release; a local checkout with a newer version string may be unpublished, so verify Hex availability before pinning it. For provisional local adoption, follow [upgrading.md](upgrading.md) and preserve the requested source.
+Add the requested released, git, or path dependency. 0.5.0 is the latest published release; a local checkout with a newer version string may be unpublished, so verify Hex availability before pinning it. For provisional local adoption, follow [upgrading.md](upgrading.md) and preserve the requested source.
 
 ```elixir
 def deps do
   [
-    {:tango, "~> 0.4.4"}
+    {:tango, "~> 0.5.0"}
   ]
 end
 ```
@@ -79,24 +79,24 @@ defmodule MyApp.Repo.Migrations.InstallTango do
 end
 ```
 
-`up/0` installs through the latest bundled version (V03 in 0.2.0 and 0.3.0, revised V04 in 0.4.1; see the table in [upgrading.md](upgrading.md)). `down/0` targets version 0 and drops every Tango table. Run setup once per database; for later versions follow [upgrading.md](upgrading.md).
+`up/0` installs through the latest bundled version (V03 in 0.2.0 and 0.3.0, revised V04 in 0.4.1, V05 in 0.5.0; see the table in [upgrading.md](upgrading.md)). `down/0` targets version 0 and drops every Tango table. Run setup once per database; for later versions follow [upgrading.md](upgrading.md).
 
 Without Ecto migrations, copy `deps/tango/priv/repo/sql/versions/<version>/` into the host migration tool, replace `$SCHEMA$` with the prefix, and apply the reviewed SQL plus version marker in one transaction with stop-on-error:
 
 ```sql
-COMMENT ON TABLE "public".tango_providers IS 'Tango version=4';   -- the latest version applied
+COMMENT ON TABLE "public".tango_providers IS 'Tango version=5';   -- the latest version applied
 ```
 
 ## Verify
 
 ```sql
 SELECT obj_description('public.tango_providers'::regclass);
--- Tango version=4 on 0.4.x (3 on 0.2.0/0.3.0)
+-- Tango version=5 on 0.5.x (4 on 0.4.x, 3 on 0.2.0/0.3.0)
 ```
 
 On 0.4.1, also verify the physical revised V04 [schema shape](upgrading.md#verify); marker 4 alone cannot distinguish original from revised V04.
 
-Then add a provider ([providers.md](providers.md)) and run one flow end to end ([direct-flow.md](direct-flow.md) or [authorization.md](authorization.md)). Schedule cleanup now so it is not forgotten:
+Then add a provider ([providers.md](providers.md)) and run one flow end to end ([direct-flow.md](direct-flow.md) or [authorization.md](authorization.md)). If the app's database role differs from the migration role, grant it `SELECT, INSERT, UPDATE` on `tango_issuances` (V05). Schedule cleanup now so it is not forgotten (unmanaged mode; managed hosts use [erasure.md](erasure.md)):
 
 ```elixir
 {:ok, _} = Tango.cleanup_expired_authorizations()

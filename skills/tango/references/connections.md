@@ -113,6 +113,8 @@ When terminal/missing generations should be a no-op inside a larger transaction,
 
 Revocation does not call the provider's revocation endpoint; perform that separately only when the host workflow requires it.
 
+With `config :tango, managed: true` (0.5.0+), single, tenant and provider revoke and `cleanup_expired_connections/0` return `{:error, :managed_only}`. Retire through `Tango.Erasure.multi_retire/4` instead ([erasure.md](erasure.md)). A revoked grant can never be reactivated.
+
 Bulk revocation lives on `Tango.Connection` (not delegated from `Tango`). Both cover `:active` and `:expired` rows and return `{:ok, revoked_count}`:
 
 ```elixir
@@ -122,7 +124,7 @@ Bulk revocation lives on `Tango.Connection` (not delegated from `Tango`). Both c
 
 `revoke_provider_connections/1` crosses tenants; call it only from trusted admin code. Run it before `Tango.delete_provider/1`, because it looks the provider up among active providers only.
 
-`Tango.Connection.cleanup_expired_connections/0` deletes connections that have been `:expired` for more than 30 days; it is not scheduled either.
+`Tango.Connection.cleanup_expired_connections/0` deletes connections that have been `:expired` for more than 30 days; it is not scheduled either. From 0.5.0 it skips connections still referenced by a session or candidate and runs in batches; call it outside a host transaction.
 
 ## Identity recheck
 

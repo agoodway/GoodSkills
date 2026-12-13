@@ -25,10 +25,11 @@ Read only the references needed for the request:
 | Use, refresh, revoke, report auth failures        | [references/connections.md](references/connections.md)                                                            |
 | Classify refresh errors, backoff, safe reporting  | [references/refresh-errors.md](references/refresh-errors.md)                                                      |
 | Consumer test fixtures                            | [references/testing.md](references/testing.md)                                                                    |
+| Managed retirement, erasure, verified absence     | [references/erasure.md](references/erasure.md)                                                                    |
 | Upgrade, schema migration, rollback               | [references/upgrading.md](references/upgrading.md)                                                                |
 | Debug errors                                      | [references/debug.md](references/debug.md)                                                                        |
 
-For `/tango help` or an unknown/missing subcommand, list: `bootstrap`, `providers`, `flow`, `authorization`, `consume`, `api`, `liveview`, `connections`, `testing`, `upgrade`, `debug`, and `help`. `flow` maps to [references/direct-flow.md](references/direct-flow.md); `consume` maps to [references/consumption.md](references/consumption.md).
+For `/tango help` or an unknown/missing subcommand, list: `bootstrap`, `providers`, `flow`, `authorization`, `consume`, `api`, `liveview`, `connections`, `erasure`, `testing`, `upgrade`, `debug`, and `help`. `flow` maps to [references/direct-flow.md](references/direct-flow.md); `consume` maps to [references/consumption.md](references/consumption.md); `erasure` maps to [references/erasure.md](references/erasure.md).
 
 ## Safety boundaries
 
@@ -38,6 +39,7 @@ For `/tango help` or an unknown/missing subcommand, list: `bootstrap`, `provider
 - Use `RefreshError.classify/1` for decisions and `to_storage/1` for reporting. Outages and database failures do not prove revoked consent. Only genuine resource API credential rejections belong in `record_auth_failure/3`.
 - Keep encryption/API keys in runtime secrets. Key rotation makes stored credentials unreadable; from 0.4.4, loading them raises instead of returning `:error` ([debug.md](references/debug.md)). Never give the browser `TANGO_API_KEY`: the HTTP router trusts its caller's tenant header.
 - For popup work, follow [authorization.md](references/authorization.md): exact allowed origins, popup source/origin/intent checks, server-owned verifier, tenant-scoped completion, and finalization or consumption on Tango's configured Repo. One-time proofs use `Tango.Authorization.multi_consume_authorization/5`; ordinary connections keep their existing lifecycle. Direct and staged sessions are not interchangeable.
+- Managed mode (`config :tango, managed: true`) disables direct flows, revoke and cleaners; retire and erase only through `Tango.Erasure` in host transactions, with the tenant taken from server authority, and verify absence after commit ([erasure.md](references/erasure.md)).
 - `mix tango.setup` is initial installation only. An upgrade that advances the schema needs a pinned host migration applied before the new code serves traffic. Tango schedules nothing; host cleanup runs authorizations before sessions.
 - Verify APIs against installed source. Preserve the requested dependency source and distinguish local validation from published adoption. See [upgrading.md](references/upgrading.md) before release/dependency changes.
 

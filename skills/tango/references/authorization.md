@@ -279,7 +279,7 @@ All errors are atoms or `{:oauth_error, category}`; no exception or raw provider
 
 ## Cleanup
 
-Tango starts no scheduler. Run both functions from the host job runner every few minutes, authorizations first:
+Tango starts no scheduler. Run both functions from the host job runner every few minutes, authorizations first. In managed mode (0.5.0+) both return `{:error, :managed_only}`; erase through `Tango.Erasure` instead ([erasure.md](erasure.md)):
 
 ```elixir
 defmodule MyApp.Workers.TangoCleanup do
