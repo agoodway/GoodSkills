@@ -72,6 +72,7 @@ config :my_app, PgFlow,
 | `notify_throttle_ms`       | integer >= 0  | 250         | Notify trigger throttle in ms (`0` notifies every insert)                           |
 | `notify_trigger`           | atom          | `:deferred` | `:deferred` recreates pgmq's trigger deferred; `:pgmq_default` keeps pgmq's trigger |
 | `notify_lock_timeout_ms`   | pos integer   | 2000        | How long a `:deferred` install waits for the queue table lock before retrying       |
+| `notify_url`               | string or nil | `nil`       | Direct URL for LISTEN when `repo` uses a pooler; see [below](#listen-behind-a-pooler) |
 | `heartbeat_interval`       | pos integer   | 10000       | Persisted worker heartbeat in ms; maximum 20000                                     |
 | `recovery_interval`        | pos integer   | 15000       | Interval between stalled-task recovery sweeps in ms                                 |
 | `stale_threshold`          | pos integer   | 60          | Seconds added beyond effective task timeout before recovery                         |
@@ -120,6 +121,23 @@ config :my_app, PgFlow,
   signal_strategy: :notify,
   notify_fallback_interval: 30_000
 ```
+
+#### LISTEN behind a pooler
+
+LISTEN needs a session-level connection. When `repo` connects through a transaction-mode pooler (PgBouncer, Neon's `-pooler` host), workers get no wake-ups and run on `notify_fallback_interval`. Set `notify_url` to the direct URL; only the LISTEN connection uses it.
+
+```elixir
+# config/runtime.exs
+config :my_app, PgFlow,
+  signal_strategy: :notify,
+  notify_url: System.get_env("DATABASE_DIRECT_URL")
+```
+
+- Requires 0.9.0; older versions raise on the unknown option, so use `:polling` behind a pooler there.
+- The URL must reach the same database as `repo`. A different database or Neon branch connects without error and never notifies.
+- The host, port, credentials, and database come from the URL only. The repo's `:ssl`, `:ssl_opts`, `:socket_options`, and `:parameters` are inherited, except a TLS `server_name_indication` host name.
+- Enable TLS with `?ssl=true` when the repo does not use it. Postgrex ignores `sslmode`; PgFlow raises at boot if the URL has `sslmode=require` and TLS is off.
+- `nil` or `""` falls back to the repo's connection, so an unset environment variable brings the slow wake-ups back with no error.
 
 ## Supervision Tree
 

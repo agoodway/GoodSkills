@@ -55,6 +55,7 @@ Use `PgFlow.check_worker(Module)` for the local worker's lifecycle, active task 
 - A started task beyond its effective timeout plus stale threshold is eligible for recovery. `permanently_stalled_at` means the recovery requeue cap was exceeded; it does not itself terminalize the run.
 - Message ownership is `(queue_name, message_id)`, never message ID alone.
 - A recurring flow with no new runs: compare `PgFlow.Definitions.list_crons/2` for `backend: :elixir` and `backend: :pg_cron`, then follow [cron.md](cron.md#schedules-stopped-after-a-backend-change).
+- Tasks that start only every 30 seconds or so in `:notify` mode mean LISTEN is not delivering. Run `mix pgflow.check_schema` for trigger and throttle problems; if it is clean and `repo` uses a pooler, see [config.md](config.md#listen-behind-a-pooler).
 - A growing queue with no healthy persisted worker usually points to bootstrap failure, a stopped worker, stale heartbeat, or database connectivity, not merely an empty local process registry.
 
 ## Report

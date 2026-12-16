@@ -1,11 +1,11 @@
 ---
 name: pgflow
-description: "Use when installing, upgrading, configuring, operating, or debugging PgFlow in Elixir/Phoenix; defining flows, jobs, maps, conditional steps, retries, recovery, pruning, run deletion, worker scaling, notify triggers, LiveView tracking, or the dashboard; scheduling recurring (cron) flows and jobs with or without pg_cron, or finding out why schedules stopped; checking PgFlow schema/upstream compatibility; or invoking `/pgflow`."
+description: "Use when installing, upgrading, configuring, operating, or debugging PgFlow in Elixir/Phoenix; defining flows, jobs, maps, conditional steps, retries, recovery, pruning, run deletion, worker scaling, notify triggers, LISTEN behind PgBouncer or a Neon pooler, LiveView tracking, or the dashboard; scheduling recurring (cron) flows and jobs with or without pg_cron, or finding out why schedules stopped; checking PgFlow schema/upstream compatibility; or invoking `/pgflow`."
 ---
 
 # PgFlow
 
-PgFlow is a PostgreSQL/PGMQ workflow engine with OTP workers. This skill describes core V03 and upstream pgflow 0.17.2, with helpers V07 (PgFlow 0.7.0 to 0.7.2) or helpers V08 (0.8.0, which adds recurring schedules without `pg_cron`). `PgFlow.compatibility_report/0` shows which one the app bundles. Inspect the consumer's installed PgFlow version before changing it: unreleased source capabilities may not exist in the published Hex package, and 0.6.0 was never published.
+PgFlow is a PostgreSQL/PGMQ workflow engine with OTP workers. This skill describes core V03 and upstream pgflow 0.17.2, with helpers V07 (PgFlow 0.7.0 to 0.7.2) or helpers V08 (0.8.0 and later, which add recurring schedules without `pg_cron`). `PgFlow.compatibility_report/0` shows which one the app bundles. Inspect the consumer's installed PgFlow version before changing it: unreleased source capabilities may not exist in the published Hex package, and 0.6.0 was never published.
 
 ## Route the request
 

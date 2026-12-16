@@ -1,6 +1,6 @@
 # Upgrade PgFlow schema
 
-Use this when a dependency bump adds a core or helpers migration. PgFlow 0.8.0 targets upstream pgflow 0.17.2 (`baa9e43f5f9122133deacbc3e8ffc80e284b4f50`): core V03 and helpers V08. PgFlow 0.7.0 to 0.7.2 target the same core with helpers V07. 0.6.0 was never published to Hex; its schema work ships in 0.7.0.
+Use this when a dependency bump adds a core or helpers migration. PgFlow 0.8.0 and 0.9.0 target upstream pgflow 0.17.2 (`baa9e43f5f9122133deacbc3e8ffc80e284b4f50`): core V03 and helpers V08. PgFlow 0.7.0 to 0.7.2 target the same core with helpers V07. 0.6.0 was never published to Hex; its schema work ships in 0.7.0.
 
 Run the version query in [step 2](#2-confirm-both-sides) and pick by what the database reports:
 
@@ -24,7 +24,7 @@ Each release bundles a fixed latest core and helpers version. A bare `up()` inst
 | 0.4.0          | V02  | V05     | Bare `up()`; adds `--upgrade`                             |
 | 0.5.0          | V02  | V06     | Bare `up()`; adds `escalate_permanently_stalled`          |
 | 0.7.0 to 0.7.2 | V03  | V07     | Pinned `up(version: N)`; shares a database with TS 0.17.x |
-| 0.8.0          | V03  | V08     | Pinned; adds recurring schedules without `pg_cron`        |
+| 0.8.0 to 0.9.0 | V03  | V08     | Pinned; adds recurring schedules without `pg_cron`        |
 
 Helpers V05 requires core V02: it raises `PgFlow helpers V05 requires core V02 queue identity` on a core V01 database. Never pin helpers below 7 on core 3: replaying helpers V05 re-creates the four-argument `start_tasks` that V03 removed.
 
@@ -56,7 +56,7 @@ The upgrade is forward-only. Downgrading V08 by hand drops every Elixir schedule
 
 ### 1. Bump the dependency
 
-1. Edit the `:pgflow` requirement to the release you are moving to, for example `{:pgflow, "~> 0.8.0"}`.
+1. Edit the `:pgflow` requirement to the release you are moving to, for example `{:pgflow, "~> 0.9.0"}`.
 2. Run `mix deps.unlock pgflow && mix deps.get`. Review the `mix.lock` diff. A plain `mix deps.get` or `mix deps.update pgflow` can also move pgflow's own dependencies (phoenix, phoenix_html, decimal, plug_crypto, ...); keep that churn only if you want it.
 3. Keep `phoenix`, `phoenix_live_view`, and `livefilter` in your deps. They are optional in pgflow's `mix.exs`, but the `PgFlowDashboard` modules compile unconditionally, so pgflow does not compile without them.
 
