@@ -54,6 +54,7 @@ Use `PgFlow.check_worker(Module)` for the local worker's lifecycle, active task 
 - `attempts_count` is aggregated per task row. Use structured logs/telemetry keyed by run, step, and task index for an attempt-by-attempt timeline.
 - A started task beyond its effective timeout plus stale threshold is eligible for recovery. `permanently_stalled_at` means the recovery requeue cap was exceeded; it does not itself terminalize the run.
 - Message ownership is `(queue_name, message_id)`, never message ID alone.
+- A recurring flow with no new runs: compare `PgFlow.Definitions.list_crons/2` for `backend: :elixir` and `backend: :pg_cron`, then follow [cron.md](cron.md#schedules-stopped-after-a-backend-change).
 - A growing queue with no healthy persisted worker usually points to bootstrap failure, a stopped worker, stale heartbeat, or database connectivity, not merely an empty local process registry.
 
 ## Report

@@ -1,11 +1,11 @@
 ---
 name: pgflow
-description: "Use when installing, upgrading, configuring, operating, or debugging PgFlow in Elixir/Phoenix; defining flows, jobs, maps, conditional steps, retries, recovery, pruning, run deletion, worker scaling, notify triggers, LiveView tracking, or the dashboard; checking PgFlow schema/upstream compatibility; or invoking `/pgflow`."
+description: "Use when installing, upgrading, configuring, operating, or debugging PgFlow in Elixir/Phoenix; defining flows, jobs, maps, conditional steps, retries, recovery, pruning, run deletion, worker scaling, notify triggers, LiveView tracking, or the dashboard; scheduling recurring (cron) flows and jobs with or without pg_cron, or finding out why schedules stopped; checking PgFlow schema/upstream compatibility; or invoking `/pgflow`."
 ---
 
 # PgFlow
 
-PgFlow is a PostgreSQL/PGMQ workflow engine with OTP workers. This skill describes PgFlow 0.7.0 (core V03, helpers V07, upstream pgflow 0.17.2). Inspect the consumer's installed PgFlow version before changing it: unreleased source capabilities may not exist in the published Hex package, and 0.6.0 was never published.
+PgFlow is a PostgreSQL/PGMQ workflow engine with OTP workers. This skill describes core V03 and upstream pgflow 0.17.2, with helpers V07 (PgFlow 0.7.0 to 0.7.2) or helpers V08 (0.8.0, which adds recurring schedules without `pg_cron`). `PgFlow.compatibility_report/0` shows which one the app bundles. Inspect the consumer's installed PgFlow version before changing it: unreleased source capabilities may not exist in the published Hex package, and 0.6.0 was never published.
 
 ## Route the request
 
@@ -17,6 +17,7 @@ Read only the references needed for the request:
 | Upgrade an existing database, app, or library              | [references/upgrading.md](references/upgrading.md)                                                    |
 | Create a flow                                              | [references/flow.md](references/flow.md), then [references/flows.md](references/flows.md)             |
 | Create a job                                               | [references/job.md](references/job.md), then [references/jobs.md](references/jobs.md)                 |
+| Recurring schedules, time zones, pause/resume, pg_cron     | [references/cron.md](references/cron.md)                                                              |
 | Add/modify a step                                          | [references/step.md](references/step.md)                                                              |
 | Conditions or fail-soft steps                              | [references/conditional-steps.md](references/conditional-steps.md)                                    |
 | Runtime, workers, scaling, recovery, pruning, run deletion | [references/operations.md](references/operations.md)                                                  |
@@ -35,9 +36,10 @@ For `/pgflow help` or an unknown/missing subcommand, list: `bootstrap`, `upgrade
 - Treat logical flow identity and physical queue identity separately. Queue operations use persisted `(queue_name, message_id)`; flow-mode queue routes are lowercase flow slugs, at most 47 characters.
 - PgFlow 0.7.0 shares a database with TypeScript 0.17.x only in flow mode. Elixir refuses step-mode flows with `{:error, {:unsupported_queue_mode, slug, "step"}}`. A routing mismatch is `{:error, {:flow_routing_mismatch, message}}`. Workers are stamped `elixir-<package version>`.
 - Slugs follow upstream `is_valid_slug`. Compile-time slug errors are fixed in code; migrations never rename slugs. Run `mix pgflow.audit_slugs` (it needs an installed schema) before `mix pgflow.setup --upgrade`; clear findings with `pgflow.delete_flow_and_data` while drained, not SQL renames.
-- Do not overlap old and new workers during a schema upgrade. Pause producers, drain until no task is `started` (queued tasks are kept), stop all writers, apply the new schema version, verify, and only then deploy matching callers. 0.7.0 workers on an older schema refuse to start with `{:schema_incompatible, object}`.
+- Do not overlap old and new workers during a core upgrade. From helpers V06 or older: pause producers, drain until no task is `started` (queued tasks are kept), stop all writers, apply the new schema version, verify, and only then deploy matching callers. Workers on an older schema refuse to start with `{:schema_incompatible, object}`. Helpers V07 to V08 only adds objects and needs no drain: migrate, then deploy.
 - Keep setup wrappers pinned (`up(version: N)`). A bare `up()` installs the newest bundled version when migration history is replayed on an empty database. Wrappers generated before 0.7.0 are bare: pin each to what actually ran under the pgflow in its commit's `mix.lock`, then rehearse a replay from empty before generating the upgrade wrapper.
 - Do not expect an applied setup migration to rerun after a dependency bump. Use the host's migration manager; in Ecto-managed applications, generate a new `mix pgflow.setup --upgrade` wrapper.
+- Schedules do not move between the `pg_cron` and Elixir backends. Installing `pg_cron` on a database that ran without it stops its Elixir schedules; see [references/cron.md](references/cron.md).
 - When an upgrade also moves/restores the database, a green PgFlow schema does not prove recurring schedules survived. Inventory cron state on the source and reconcile host-owned schedules on the target from canonical application configuration.
 - Run `mix pgflow.check_schema`; worker bootstrap checks only the runtime-critical subset.
 - Libraries that define flows/jobs leave the schema to the host: bump the pin and host docs, never wrap PgFlow migrations. Every project sharing a database targets the same pgflow schema. A ready starter can still have permanently failed modules.

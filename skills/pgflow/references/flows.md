@@ -202,7 +202,7 @@ This creates:
 - Flow record in `pgflow.flows`
 - PGMQ queue `pgmq.q_process_order`
 - Step definitions in `pgflow.steps`
-- pg_cron job if `:cron` option specified
+- Recurring schedule if `:cron` is set, on `pg_cron` or the Elixir scheduler ([cron.md](cron.md))
 
 Worker startup also compiles new definitions and verifies existing definitions.
 In production, shape mismatches fail closed to preserve history. Prefer a new

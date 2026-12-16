@@ -33,6 +33,13 @@ Metadata: `flow_slug`, `run_id`, `step_slug`, `skip_reason` (`"condition_unmet"`
 [:pgflow, :run, :failed]      # Run failed (step exhausted retries with when_exhausted: :fail)
 ```
 
+### Cron Events (helpers V08+, Elixir backend only)
+
+```elixir
+[:pgflow, :cron, :triggered]  # Schedule started a run; metadata has flow_slug and run_id
+[:pgflow, :cron, :error]      # Schedule could not run; metadata has flow_slug and reason
+```
+
 ### Startup and Definition Events
 
 ```elixir

@@ -1,22 +1,30 @@
 # Upgrade PgFlow schema
 
-Use this when a dependency bump adds a core or helpers migration. PgFlow 0.7.0 targets upstream pgflow 0.17.2 (`baa9e43f5f9122133deacbc3e8ffc80e284b4f50`): core V03 and helpers V07. 0.6.0 was never published to Hex; its schema work ships in 0.7.0.
+Use this when a dependency bump adds a core or helpers migration. PgFlow 0.8.0 targets upstream pgflow 0.17.2 (`baa9e43f5f9122133deacbc3e8ffc80e284b4f50`): core V03 and helpers V08. PgFlow 0.7.0 to 0.7.2 target the same core with helpers V07. 0.6.0 was never published to Hex; its schema work ships in 0.7.0.
 
-There is no expand/contract path and no mixed-version rolling upgrade. The upgrade is one transaction behind a stop-and-drain.
+Run the version query in [step 2](#2-confirm-both-sides) and pick by what the database reports:
+
+| Database                   | Follow                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| Core V03, helpers V07      | [From helpers V07 to V08](#from-helpers-v07-to-v08); no drain                                   |
+| Anything older             | [Upgrade an app](#upgrade-an-app): one transaction behind a stop-and-drain, no rolling upgrade  |
+
+Commands below target helpers V08. If the app's PgFlow release bundles V07, every `8` and `V08` is `7` and `V07`. Use the published version of the release you are moving to in the dependency requirement; `PgFlow.compatibility_report/0` shows what it bundles.
 
 ## Bundled versions per release
 
 Each release bundles a fixed latest core and helpers version. A bare `up()` installs that latest version.
 
-| Release | Core | Helpers | `mix pgflow.setup` wrappers                               |
-| ------- | ---- | ------- | --------------------------------------------------------- |
-| 0.1.0   | V01  | V01     | Bare `up()`                                               |
-| 0.1.1+  | V01  | V02     | Bare `up()`                                               |
-| 0.2.x   | V01  | V03     | Bare `up()`                                               |
-| 0.3.x   | V01  | V04     | Bare `up()`                                               |
-| 0.4.0   | V02  | V05     | Bare `up()`; adds `--upgrade`                             |
-| 0.5.0   | V02  | V06     | Bare `up()`; adds `escalate_permanently_stalled`          |
-| 0.7.0   | V03  | V07     | Pinned `up(version: N)`; shares a database with TS 0.17.x |
+| Release        | Core | Helpers | `mix pgflow.setup` wrappers                               |
+| -------------- | ---- | ------- | --------------------------------------------------------- |
+| 0.1.0          | V01  | V01     | Bare `up()`                                               |
+| 0.1.1+         | V01  | V02     | Bare `up()`                                               |
+| 0.2.x          | V01  | V03     | Bare `up()`                                               |
+| 0.3.x          | V01  | V04     | Bare `up()`                                               |
+| 0.4.0          | V02  | V05     | Bare `up()`; adds `--upgrade`                             |
+| 0.5.0          | V02  | V06     | Bare `up()`; adds `escalate_permanently_stalled`          |
+| 0.7.0 to 0.7.2 | V03  | V07     | Pinned `up(version: N)`; shares a database with TS 0.17.x |
+| 0.8.0          | V03  | V08     | Pinned; adds recurring schedules without `pg_cron`        |
 
 Helpers V05 requires core V02: it raises `PgFlow helpers V05 requires core V02 queue identity` on a core V01 database. Never pin helpers below 7 on core 3: replaying helpers V05 re-creates the four-argument `start_tasks` that V03 removed.
 
@@ -28,13 +36,27 @@ Helpers V05 requires core V02: it raises `PgFlow helpers V05 requires core V02 q
 | Library that defines flows/jobs; the host app installs schema   | [Upgrade a library](#upgrade-a-library)                                   |
 | App that depends on pgflow but never installed its schema       | Bump the dependency (step 1), then [bootstrap.md](bootstrap.md) if needed |
 
-Every library and app sharing one database must target the same pgflow schema. A host can force one version with `{:pgflow, "~> 0.7.0", override: true}`, which works at runtime, but each library should still bump its own requirement and installation docs.
+Every library and app sharing one database must target the same pgflow schema. A host can force one version with `override: true` on its `:pgflow` dependency, which works at runtime, but each library should still bump its own requirement and installation docs.
+
+## From helpers V07 to V08
+
+V08 adds the `pgflow.cron_schedules` table and the functions `pg_cron_available()`, `schedule_cron/5`, and `unschedule_cron/2`. It changes nothing that 0.7.x workers use, so they keep running on a V08 database. New workers refuse to start on V07 with `{:schema_incompatible, :helpers_version}`, so migrate first. This applies to every app, including apps with no schedules and apps that only use `pg_cron`.
+
+1. Bump the dependency and confirm `bundled_helpers_version: 8` ([steps 1 and 2](#upgrade-an-app)).
+2. Generate the wrapper with `mix pgflow.setup --upgrade`. Expect `<timestamp>_upgrade_pgflow_core_v03_helpers_v08.exs`, pinned to `up(version: 3)` and `up(version: 8)`. The core call does nothing on V03.
+3. Rehearse a replay from an empty database. If it has no `pg_cron`, fix old schedule migrations first: [cron.md](cron.md#migrations-that-call-cronschedule).
+4. Grant the app role access to `pgflow.cron_schedules` if it does not own the schema: [cron.md](cron.md#privileges).
+5. Run `mix ecto.migrate` and `mix pgflow.check_schema` while the old workers run.
+6. Deploy the new release. A rolling deploy is fine.
+7. Check schedules with `PgFlow.Definitions.list_crons(MyApp.Repo)`. Existing `pg_cron` jobs carry on unchanged. To run without `pg_cron`, register each schedule again: [cron.md](cron.md#register-a-schedule).
+
+The upgrade is forward-only. Downgrading V08 by hand drops every Elixir schedule.
 
 ## Upgrade an app
 
 ### 1. Bump the dependency
 
-1. Edit the requirement to `{:pgflow, "~> 0.7.0"}`.
+1. Edit the `:pgflow` requirement to the release you are moving to, for example `{:pgflow, "~> 0.8.0"}`.
 2. Run `mix deps.unlock pgflow && mix deps.get`. Review the `mix.lock` diff. A plain `mix deps.get` or `mix deps.update pgflow` can also move pgflow's own dependencies (phoenix, phoenix_html, decimal, plug_crypto, ...); keep that churn only if you want it.
 3. Keep `phoenix`, `phoenix_live_view`, and `livefilter` in your deps. They are optional in pgflow's `mix.exs`, but the `PgFlowDashboard` modules compile unconditionally, so pgflow does not compile without them.
 
@@ -42,7 +64,7 @@ Every library and app sharing one database must target the same pgflow schema. A
 
 ### 2. Confirm both sides
 
-The dependency: `PgFlow.compatibility_report/0` should show `bundled_core_version: 3`, `bundled_helpers_version: 7`, and `upstream_release: "0.17.2"`. Ignore `core_version_string`: it is a fixed legacy label (`"0.5.0"`, same as `PgFlow.core_version/0`) and never tracks the package or schema.
+The dependency: `PgFlow.compatibility_report/0` should show `bundled_core_version: 3`, `bundled_helpers_version: 8`, and `upstream_release: "0.17.2"`. Ignore `core_version_string`: it is a fixed legacy label (`"0.5.0"`, same as `PgFlow.core_version/0`) and never tracks the package or schema.
 
 The database:
 
@@ -75,14 +97,14 @@ To clear a finding (renaming in code alone does not: the old rows stay, and the 
 
 ### 4. Pin historical wrappers
 
-Every setup and upgrade wrapper generated before 0.7.0 calls bare `up()`. Replayed on an empty database (CI, a new machine, a review environment) under 0.7.0, the first wrapper installs V03 and V07 at once, and later migrations then run against the wrong schema.
+Every setup and upgrade wrapper generated before 0.7.0 calls bare `up()`. Replayed on an empty database (CI, a new machine, a review environment) under the new release, the first wrapper installs V03 and V08 at once, and later migrations then run against the wrong schema.
 
 For each historical wrapper:
 
 1. Find the commit that added it, and read `mix.lock` at that commit to see which pgflow it ran under: `git log --diff-filter=A -- <wrapper>`, then `git show <sha>:mix.lock | grep '"pgflow"'`.
 2. Look up that release in the [table above](#bundled-versions-per-release) and pin the wrapper to what actually ran, for example `PgFlow.Migration.up(version: 1)` and `PgFlow.HelpersMigration.up(version: 4)` for 0.3.x.
 3. Do not trust a pin already in the file. A wrapper can name a version its release never bundled because the pin was edited later: `up(version: 5)` in a wrapper added under 0.3.1 actually installed helpers V04, since 0.3.x bundles only V01 to V04.
-4. Check pairs: helpers 5 or 6 need core 2 before them; helpers 7 needs core 3.
+4. Check pairs: helpers 5 or 6 need core 2 before them; helpers 7 or 8 need core 3.
 5. Fix legacy slug literals in historical compile migrations so a replay passes the V03 slug pre-flight.
 
 Databases that already ran these migrations are unaffected; Ecto does not rerun them.
@@ -107,11 +129,11 @@ MIX_ENV=test mix ecto.drop --force-drop && MIX_ENV=test mix ecto.create && MIX_E
 mix pgflow.setup --upgrade
 ```
 
-The generated `<timestamp>_upgrade_pgflow_core_v03_helpers_v07.exs` calls `PgFlow.Migration.up(version: 3)` then `PgFlow.HelpersMigration.up(version: 7)` in one normal Ecto transaction. EctoEvolver applies only versions newer than the database tracks, so from helpers V05 it runs V06 and V07. Do not add `@disable_ddl_transaction true`. Add `--dashboard` only when historical `PgFlowDashboard.Migration` SQL should move in the same transaction.
+The generated `<timestamp>_upgrade_pgflow_core_v03_helpers_v08.exs` calls `PgFlow.Migration.up(version: 3)` then `PgFlow.HelpersMigration.up(version: 8)` in one normal Ecto transaction. EctoEvolver applies only versions newer than the database tracks, so from helpers V05 it runs V06, V07, and V08. Do not add `@disable_ddl_transaction true`. Add `--dashboard` only when historical `PgFlowDashboard.Migration` SQL should move in the same transaction.
 
 The task does not always find a repo's configured `priv:` (it falls back to `priv/repo` when `repo.config()` cannot be read). Check where the file landed, or pass `--migrations-path <repo priv>/migrations`.
 
-Repeat the replay from step 5. It should now end at core `PgFlow version=3`, helpers `PgFlow version=7`, and `mix pgflow.check_schema` should pass.
+Repeat the replay from step 5. It should now end at core `PgFlow version=3`, helpers `PgFlow version=8`, and `mix pgflow.check_schema` should pass.
 
 ### 7. Stop and drain
 
@@ -143,12 +165,13 @@ What the migration does:
 
 - V03 sets `lock_timeout` to 10 seconds and runs the slug pre-flight; any finding aborts the transaction and leaves the previous schema in place. The timeout bounds lock acquisition, not migration duration.
 - Outage cost: V03 drops and rebuilds `idx_runs_started_at` (descending to ascending, matching upstream) under an exclusive lock inside the transaction. Duration grows with `pgflow.runs`; check `SELECT count(*) FROM pgflow.runs;` and size the window.
+- Helpers V08 adds the Elixir schedule table and cron functions; see [cron.md](cron.md).
 - Helpers V07 adds `pgflow.delete_run(uuid)` and replaces `prune_data_older_than` with a run-first lock order.
 - From helpers V05, V06 adds `pgflow.escalate_permanently_stalled()`. Once recovery resumes, every sweep calls it after the recovery query commits. A manual `SELECT pgflow.escalate_permanently_stalled();` must also run in its own transaction, never with the recovery query (deadlock path with live workers).
 
 ### 9. Verify
 
-1. Rerun the version query from step 2: core `PgFlow version=3`, helpers `PgFlow version=7`.
+1. Rerun the version query from step 2: core `PgFlow version=3`, helpers `PgFlow version=8`.
 2. Run the full schema check:
 
    ```bash
@@ -159,9 +182,9 @@ What the migration does:
 
 ### 10. Deploy and resume
 
-Migrate before deploying. On the old schema, 0.7.0 workers never start: `PgFlow.FlowStarter` marks each module `:failed_permanent` with `{:schema_incompatible, object}` while the application itself still boots.
+Migrate before deploying. On an older schema, the new workers never start: `PgFlow.FlowStarter` marks each module `:failed_permanent` with `{:schema_incompatible, object}` while the application itself still boots.
 
-1. Deploy the Elixir 0.7.0 release. Boot it before resuming producers (see below).
+1. Deploy the new Elixir release. Boot it before resuming producers (see below).
 2. Deploy TypeScript 0.17.x workers, on flow-mode flows only.
 3. Restore recovery, pruning, and the exact recorded worker state.
 4. Resume producers.
@@ -185,9 +208,9 @@ Rollback: the wrapper is forward-only and `down/0` raises. Restore the pre-drain
 A library that defines flows or jobs but leaves the schema to its host app ships no schema migration of its own.
 
 1. **Audit at build time.** Bump the dependency (app step 1) and compile. 0.7.0's compile-time slug checks reject every invalid flow, job, or step slug, so a clean compile is the slug audit for definitions. Fix them in code; rename on the host side with `pgflow.delete_flow_and_data` (app step 3).
-2. **Change the pin and docs.** Set `{:pgflow, "~> 0.7.0"}` and update the library's installation docs and upgrade notes: hosts must reach core V03/helpers V07 (this guide) before running the new library version.
+2. **Change the pin and docs.** Set the new `:pgflow` requirement and update the library's installation docs and upgrade notes: hosts must reach core V03/helpers V08 (this guide) before running the new library version.
 3. **Do not wrap.** Do not ship a wrapper around `PgFlow.Migration` or `PgFlow.HelpersMigration`, and do not reimplement the upgrade. Point hosts at `mix pgflow.setup --upgrade`.
-4. **Check against a real schema (optional).** Install a scratch schema in the library's test database: a test-only migration that runs the extensions and pgmq migrations, then `PgFlow.Migration.up(version: 3)` and `PgFlow.HelpersMigration.up(version: 7)`. After a version change, recreate the database (`mix ecto.drop --force-drop`) rather than migrating it.
+4. **Check against a real schema (optional).** Install a scratch schema in the library's test database: a test-only migration that runs the extensions and pgmq migrations, then `PgFlow.Migration.up(version: 3)` and `PgFlow.HelpersMigration.up(version: 8)`. After a version change, recreate the database (`mix ecto.drop --force-drop`) rather than migrating it.
 
 Libraries often configure their repo only for `MIX_ENV=test`, sometimes with `priv:` under `test/support`. Then:
 
@@ -196,16 +219,17 @@ Libraries often configure their repo only for `MIX_ENV=test`, sometimes with `pr
 
 ## Hasura or another SQL migration manager
 
-Do not run Ecto migrations. Create the migration with the manager's own tooling (for Hasura, its CLI) and assemble it from the installed package (`deps/pgflow/priv/...`), in this order:
+Do not run Ecto migrations. Create the migration with the manager's own tooling (for Hasura, its CLI) and assemble it from the installed package (`deps/pgflow/priv/...`), in this order. From core V03 and helpers V07, only the V08 file and the helpers comment are needed.
 
 1. `priv/pgflow_core/sql/versions/v03/v03_up.sql`
 2. From helpers V05 only: `priv/pgflow_helpers/sql/versions/v06/v06_up.sql`
-3. `priv/pgflow_helpers/sql/versions/v07/v07_up.sql`
-4. The version comments that EctoEvolver would write:
+3. From helpers V06 or older: `priv/pgflow_helpers/sql/versions/v07/v07_up.sql`
+4. `priv/pgflow_helpers/sql/versions/v08/v08_up.sql`
+5. The version comments that EctoEvolver would write:
 
    ```sql
    COMMENT ON VIEW pgflow.pgflow_version IS 'PgFlow version=3';
-   COMMENT ON VIEW pgflow.extensions_version IS 'PgFlow version=7';
+   COMMENT ON VIEW pgflow.extensions_version IS 'PgFlow version=8';
    ```
 
 While assembling, replace `$SCHEMA$` with `pgflow` (the helpers files use the placeholder; core V03 already names `"pgflow"`), and replace every `--SPLIT--` marker with a statement terminator (`;`). Keep the whole migration in one transaction: the core file starts with `SET LOCAL lock_timeout = '10s'` and its slug pre-flight must abort everything on a finding. Write no down migration; restore the backup instead.
@@ -241,7 +265,7 @@ Production shape mismatch preserves history. Destructive recompilation is contro
 
 ## Database restores and project cutovers
 
-Treat database movement as a separate state-transfer boundary. Installing `pg_cron`, restoring application tables, and passing `mix pgflow.check_schema` do **not** prove recurring jobs exist on the target. Extension-owned `cron.job` rows may be absent even though canonical host rows and `schema_migrations` were restored.
+Treat database movement as a separate state-transfer boundary. Installing `pg_cron`, restoring application tables, and passing `mix pgflow.check_schema` do **not** prove recurring jobs exist on the target. Elixir schedules live in `pgflow.cron_schedules` and are restored with the schema. Extension-owned `cron.job` rows may be absent even though canonical host rows and `schema_migrations` were restored.
 
 Before stopping the source database:
 

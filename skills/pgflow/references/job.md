@@ -92,6 +92,8 @@ Print how to enqueue the job:
 | `"0 0 * * 1"`   | Weekly on Monday   |
 | `"0 0 1 * *"`   | Monthly on the 1st |
 
+Times are UTC by default; on `pg_cron` the server's `cron.timezone` decides. For another time zone or a database without `pg_cron`, see [cron.md](cron.md).
+
 ## Guardrails
 
 - Always use `use PgFlow.Job` and the `@job` module attribute

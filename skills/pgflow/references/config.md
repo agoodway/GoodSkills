@@ -42,6 +42,11 @@ config :my_app, PgFlow,
   recovery_interval: 15_000,
   stale_threshold: 60,        # seconds beyond effective step/flow timeout
 
+  # Recurring schedules (helpers V08+)
+  cron_backend: :auto,        # :auto, :pg_cron, :elixir, or :disabled
+  cron_poll_interval: 15_000, # longest wait between Elixir scheduler sweeps
+  cron_timezone: "Etc/UTC",   # default for PgFlow.Definitions.schedule/4 only
+
   # Phoenix.PubSub for telemetry broadcasting to LiveViews
   pubsub: MyApp.PubSub,
 
@@ -70,6 +75,9 @@ config :my_app, PgFlow,
 | `heartbeat_interval`       | pos integer   | 10000       | Persisted worker heartbeat in ms; maximum 20000                                     |
 | `recovery_interval`        | pos integer   | 15000       | Interval between stalled-task recovery sweeps in ms                                 |
 | `stale_threshold`          | pos integer   | 60          | Seconds added beyond effective task timeout before recovery                         |
+| `cron_backend`             | atom          | `:auto`     | Schedule backend, helpers V08+; see [cron.md](cron.md)                              |
+| `cron_poll_interval`       | pos integer   | 15000       | Longest wait between Elixir scheduler sweeps in ms; maximum 300000                  |
+| `cron_timezone`            | string        | `"Etc/UTC"` | Default zone for `schedule/4` on the Elixir backend; migrations ignore it           |
 | `pubsub`                   | module or nil | `nil`       | Phoenix.PubSub module for LiveView broadcasting                                     |
 | `attach_default_logger`    | boolean       | `false`     | Attach the default telemetry logger                                                 |
 
@@ -126,7 +134,8 @@ PgFlow.Supervisor
 │   ├── Worker.Server (one per job)
 │   └── ...
 ├── PgFlow.Worker.StalledTaskRecovery
-└── PgFlow.FlowStarter (definition/bootstrap convergence)
+├── PgFlow.FlowStarter (definition/bootstrap convergence)
+└── PgFlow.Cron.Scheduler (helpers V08+; only for cron_backend :auto or :elixir)
 ```
 
 Each `Worker.Server` is a GenServer that:

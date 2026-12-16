@@ -1,6 +1,6 @@
 # PgFlow
 
-Work with PgFlow 0.7.0, a PostgreSQL-based DAG workflow engine for Elixir/Phoenix.
+Work with PgFlow 0.7 and later, a PostgreSQL-based DAG workflow engine for Elixir/Phoenix.
 
 ## Install
 
@@ -27,7 +27,7 @@ npx skills add agoodway/GoodSkills --skill pgflow
 | Subcommand  | Purpose                                                                    |
 | ----------- | -------------------------------------------------------------------------- |
 | `bootstrap` | Add PgFlow to a Phoenix app (deps, migrations, config, supervision)        |
-| `upgrade`   | Stop-and-drain upgrade of an existing database to core V03 and helpers V07 |
+| `upgrade`   | Upgrade an existing database to core V03 and helpers V08                   |
 | `flow`      | Scaffold a new flow module and compile to database                         |
 | `job`       | Scaffold a new job module and compile to database                          |
 | `step`      | Add a step to an existing flow                                             |

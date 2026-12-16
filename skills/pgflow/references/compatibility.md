@@ -39,9 +39,11 @@ When the gate passes, it also prints warnings without failing:
 - A notify trigger whose queue has no `pgmq.notify_insert_throttle` row, so it sends no NOTIFY until worker boot or `PgFlow.Signal.Notify` restores it.
 - A notify trigger on a partitioned flow queue when the installed pgmq (before 1.13.1) cannot resolve the partition to its queue.
 
-A polling-only database has no notify triggers and reports none of these.
+- From helpers V08: a schedule active on both `pg_cron` and Elixir, or an Elixir schedule that no longer runs because `pg_cron` is selected. See [cron.md](cron.md#schedules-stopped-after-a-backend-change).
 
-PgFlow 0.7.0 requires core V03 and helpers V07. Verify `pgflow.escalate_permanently_stalled()`, `pgflow.delete_run(uuid)`, and the 15-column `pgflow.step_progress` view after the migration. A helpers V07 applied from a pre-release build can lack `delete_run`; see [upgrading.md](upgrading.md). Elixir workers stamp `elixir-<package version>` and refuse step-mode flows. A queue-mode mismatch returns `{:error, {:flow_routing_mismatch, message}}`.
+A polling-only database has no notify triggers and reports none of the notify warnings.
+
+PgFlow 0.7.x requires core V03 and helpers V07; 0.8.0 requires helpers V08, and its gate also checks `cron_schedules` and the three cron functions. Verify `pgflow.escalate_permanently_stalled()`, `pgflow.delete_run(uuid)`, and the 15-column `pgflow.step_progress` view after the migration. A helpers V07 applied from a pre-release build can lack `delete_run`; see [upgrading.md](upgrading.md). Elixir workers stamp `elixir-<package version>` and refuse step-mode flows. A queue-mode mismatch returns `{:error, {:flow_routing_mismatch, message}}`.
 
 ## Upstream harness
 

@@ -13,6 +13,11 @@ PgFlow.Definitions.get_job(MyApp.Repo, "send_email")
 PgFlow.Definitions.list_jobs(MyApp.Repo)
 PgFlow.Definitions.get_cron(MyApp.Repo, "daily_report")
 PgFlow.Definitions.list_crons(MyApp.Repo)
+
+# helpers V08+
+PgFlow.Definitions.schedule(MyApp.Repo, "daily_report", "0 9 * * *", input: %{})
+PgFlow.Definitions.set_cron_active(MyApp.Repo, "daily_report", false)
+PgFlow.Definitions.unschedule(MyApp.Repo, "daily_report")
 ```
 
 `get_*` returns `{:ok, summary}` or `{:error, :not_found}`. Flow/job/cron
@@ -20,7 +25,7 @@ summary lists are deterministic and cursor/limit based; `list_steps/2` and
 `list_deps/2` return the complete ordered collection. Non-UTC cron `next_run_at`
 requires an IANA-compatible `Calendar.TimeZoneDatabase`.
 
-`PgFlow.Definitions.unschedule/2` safely removes only the current database role's `pgflow:<slug>` cron entry. An absent schedule is a no-op; a visible foreign-owned schedule returns `{:error, :not_owned}`.
+`PgFlow.Definitions.unschedule/2` removes the schedule from every available backend; on `pg_cron` it removes only the current database role's `pgflow:<slug>` entry. From helpers V08 the cron functions take `backend:`, and with `cron_backend: :disabled` the writes return `{:error, :cron_disabled}`. See [cron.md](cron.md). An absent schedule is a no-op; a visible foreign-owned schedule returns `{:error, :not_owned}`.
 
 ## Runs and tasks
 

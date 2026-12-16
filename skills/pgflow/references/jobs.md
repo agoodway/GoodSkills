@@ -83,6 +83,8 @@ mix ecto.migrate
 # "0 0 * * 1"   : weekly on Monday
 ```
 
+`cron:` accepts only `schedule:` and `input:`. Generate and run the job migration to register it. Time zones, backends, and pausing are in [cron.md](cron.md).
+
 ## Configuration
 
 Register jobs in config:
