@@ -40,7 +40,33 @@ PgFlow.Runs.get_step_task(MyApp.Repo, run_id, "charge", 0)
 PgFlow.Runs.history(MyApp.Repo, "process_order", limit: 20)
 ```
 
-Run filters include `flow_slug`, `status`, `flow_type`, time bounds/range, `input_contains`, cursor, and limit.
+`list/2` and `count/2` take the same filters: `flow_slug`, `status`, and `flow_type` (a value, a list, or `{:not, value_or_list}`), `time_range`, `started_after`/`started_before`, and `input_contains`. `list/2` also takes `cursor` and `limit`.
+
+### Search runs
+
+From 0.10.0, `list/2` and `count/2` also accept text filters. All are case-insensitive and match literal text, and blank values are ignored.
+
+| Option                | Matches                                                                        | Time window                                   |
+| --------------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| `:search`             | Run ID prefix, flow and step slugs, step and task errors, run input and output | Last 24 hours unless you set one              |
+| `:error_contains`     | Step and task errors                                                           | Last 24 hours unless you set one              |
+| `:payload_contains`   | Run input and output, step and task outputs                                    | Required, or `{:error, :missing_time_window}` |
+| `:run_id_prefix`      | Start of the run UUID                                                          | None                                          |
+| `:flow_slug_contains` | Flow slug                                                                      | None                                          |
+| `:step_slug_contains` | Step slugs                                                                     | None                                          |
+
+```elixir
+PgFlow.Runs.list(MyApp.Repo, error_contains: "connection refused", time_range: :last_7d)
+PgFlow.Runs.count(MyApp.Repo, search: "order-42", time_range: :last_24h, timeout: 10_000)
+PgFlow.Runs.list(MyApp.Repo, payload_contains: "receipt-42", time_range: :last_hour)
+```
+
+- `:payload_contains` needs `:time_range` or `:started_after`; `:started_before` alone is not enough.
+- With only `:started_before`, `:search` and `:error_contains` cover the 24 hours before it.
+- Payloads are unindexed and matched as PostgreSQL's JSON text, so keep the window small. Quotes, backslashes, and newlines are escaped there: pass `~S(say \"hi\")` to find `say "hi"`.
+- `:timeout` sets the query timeout in milliseconds and `:offset` skips matching runs.
+
+Each `PgFlow.RunSummary` has an `error_message` with the run's primary error, or `nil`. It leaves out errors from retries that later succeeded, while `:search` and `:error_contains` still match them, so a match can have no `error_message`.
 
 Operational actions are route-aware:
 

@@ -1,6 +1,6 @@
 # Bootstrap PgFlow
 
-Add PgFlow to an existing Phoenix application. Verify the installed dependency and its documentation first; a path/git checkout may contain capabilities the latest published Hex release does not. PgFlow 0.7.x installs core V03 and helpers V07 (upstream pgflow 0.17.2), and 0.8.0 installs helpers V08; 0.6.0 was never published to Hex.
+Add PgFlow to an existing Phoenix application. Verify the installed dependency and its documentation first; a path/git checkout may contain capabilities the latest published Hex release does not. PgFlow 0.7.x installs core V03 and helpers V07 (upstream pgflow 0.17.2), and 0.8.0 to 0.10.0 install helpers V08; 0.6.0 was never published to Hex.
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ Add PgFlow to an existing Phoenix application. Verify the installed dependency a
 
 ## Install
 
-Add the intended released, git, or path dependency (for Hex, `{:pgflow, "~> 0.7.0"}`) and run `mix deps.get`. Do not silently replace a requested local/git build with a Hex version. Also depend on `phoenix`, `phoenix_live_view`, and `livefilter`: they are optional in pgflow's `mix.exs`, but its dashboard modules compile unconditionally.
+Add the intended released, git, or path dependency (for Hex, `{:pgflow, "~> 0.10.0"}`) and run `mix deps.get`. Do not silently replace a requested local/git build with a Hex version. For the dashboard, also depend on `phoenix`, `phoenix_live_view`, and `livefilter`; pgflow leaves the dashboard modules out when they are missing. On 0.7.1 and older they are required, because pgflow does not compile without them.
 
 Generate consumer-owned wrapper migrations in this order. Extensions and pgmq must migrate before the setup wrapper, both on first install and on every replay from an empty database:
 
@@ -24,7 +24,7 @@ mix pgflow.check_schema --repo MyApp.Repo
 
 `mix pgflow.gen.pgmq_migration` downloads the pgmq SQL bundle (default 1.11.0, sha256-checked) from GitHub at generation time, so it needs network access once. It writes `priv/pgflow/pgmq/pgmq-<version>.sql` plus an `install_pgmq` migration; commit both, and `mix ecto.migrate` then runs offline.
 
-`mix pgflow.setup` installs core plus Elixir helpers in a wrapper pinned to explicit versions (`up(version: 3)`, `up(version: 7)` on 0.7.x; `up(version: 8)` on 0.8.0). Keep wrappers pinned; a bare `up()` installs whatever version the dependency bundles when history is replayed. Wrappers generated before 0.7.0 are bare; pin them as in [upgrading.md](upgrading.md). An already-applied wrapper never reruns after a dependency bump; use the coordinated upgrade workflow in [upgrading.md](upgrading.md).
+`mix pgflow.setup` installs core plus Elixir helpers in a wrapper pinned to explicit versions (`up(version: 3)`, `up(version: 7)` on 0.7.x; `up(version: 8)` on 0.8.0 to 0.10.0). Keep wrappers pinned; a bare `up()` installs whatever version the dependency bundles when history is replayed. Wrappers generated before 0.7.0 are bare; pin them as in [upgrading.md](upgrading.md). An already-applied wrapper never reruns after a dependency bump; use the coordinated upgrade workflow in [upgrading.md](upgrading.md).
 
 When the repo sets a custom `priv:` (or exists only in `MIX_ENV=test`, as in many libraries), run the generators with that `MIX_ENV` and check where each file landed. `mix pgflow.setup` can fall back to `priv/repo` and `mix pgflow.gen.pgmq_migration` defaults to `priv/repo/migrations`; pass `--migrations-path` to either. `mix pgflow.gen.postgres_extensions_migration` has no path flag, so move its file. A library that leaves the schema to its host does not ship these migrations; see [upgrading.md](upgrading.md#upgrade-a-library).
 

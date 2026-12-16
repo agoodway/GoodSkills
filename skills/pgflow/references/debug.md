@@ -32,6 +32,16 @@ Recent flow runs or failures:
 )
 ```
 
+Runs by error text or any known detail (0.10.0 and later; both default to the last 24 hours):
+
+```elixir
+{:ok, runs} = PgFlow.Runs.list(MyApp.Repo, error_contains: "timeout", time_range: :last_7d)
+{:ok, runs} = PgFlow.Runs.list(MyApp.Repo, search: "order-42", time_range: :last_24h)
+Enum.map(runs, &{&1.run_id, &1.status, &1.error_message})
+```
+
+See [public-api.md](public-api.md#search-runs) for the other text filters and their time windows.
+
 Worker and queue health:
 
 ```elixir

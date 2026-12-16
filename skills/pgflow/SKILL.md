@@ -1,6 +1,6 @@
 ---
 name: pgflow
-description: "Use when installing, upgrading, configuring, operating, or debugging PgFlow in Elixir/Phoenix; defining flows, jobs, maps, conditional steps, retries, recovery, pruning, run deletion, worker scaling, notify triggers, LISTEN behind PgBouncer or a Neon pooler, LiveView tracking, or the dashboard; scheduling recurring (cron) flows and jobs with or without pg_cron, or finding out why schedules stopped; checking PgFlow schema/upstream compatibility; or invoking `/pgflow`."
+description: "Use when installing, upgrading, configuring, operating, or debugging PgFlow in Elixir/Phoenix; defining flows, jobs, maps, conditional steps, retries, recovery, pruning, run deletion, worker scaling, notify triggers, LISTEN behind PgBouncer or a Neon pooler, LiveView tracking, searching runs and errors, or the dashboard and its indexes; scheduling recurring (cron) flows and jobs with or without pg_cron, or finding out why schedules stopped; checking PgFlow schema/upstream compatibility; or invoking `/pgflow`."
 ---
 
 # PgFlow
@@ -25,7 +25,7 @@ Read only the references needed for the request:
 | Configuration                                              | [references/config.md](references/config.md)                                                          |
 | Dashboard                                                  | [references/dashboard-setup.md](references/dashboard-setup.md)                                        |
 | LiveView tracking                                          | [references/liveview-setup.md](references/liveview-setup.md)                                          |
-| Debug a run                                                | [references/debug.md](references/debug.md), then [references/public-api.md](references/public-api.md) |
+| Debug a run, or search runs and errors                     | [references/debug.md](references/debug.md), then [references/public-api.md](references/public-api.md) |
 | Consumer gates, upstream/harness verification              | [references/compatibility.md](references/compatibility.md)                                            |
 | Telemetry                                                  | [references/telemetry.md](references/telemetry.md)                                                    |
 
@@ -50,5 +50,6 @@ For `/pgflow help` or an unknown/missing subcommand, list: `bootstrap`, `upgrade
 - Worker controls (`start_worker/2`, `scale_worker/2`, `check_worker/2`, `stop_worker/1`) act on the local node only, and scaled limits reset on restart.
 - In `:notify` mode, a transaction that sends to a queue and then drops or purges it must call `PgFlow.Queries.Pgmq.flush_notify_events/1` first.
 - The core-backed LiveView dashboard does not require historical dashboard SQL objects.
+- Run the optional dashboard index migration on its own, with one migrator at a time. It builds indexes concurrently, outside a transaction, with the migration lock disabled; never merge it into a setup wrapper. See [references/dashboard.md](references/dashboard.md#performance-indexes).
 
 $ARGUMENTS

@@ -1,13 +1,14 @@
 # Upgrade PgFlow schema
 
-Use this when a dependency bump adds a core or helpers migration. PgFlow 0.8.0 and 0.9.0 target upstream pgflow 0.17.2 (`baa9e43f5f9122133deacbc3e8ffc80e284b4f50`): core V03 and helpers V08. PgFlow 0.7.0 to 0.7.2 target the same core with helpers V07. 0.6.0 was never published to Hex; its schema work ships in 0.7.0.
+Use this when a dependency bump adds a core or helpers migration. PgFlow 0.8.0 to 0.10.0 target upstream pgflow 0.17.2 (`baa9e43f5f9122133deacbc3e8ffc80e284b4f50`): core V03 and helpers V08. PgFlow 0.7.0 to 0.7.2 target the same core with helpers V07. 0.6.0 was never published to Hex; its schema work ships in 0.7.0.
 
 Run the version query in [step 2](#2-confirm-both-sides) and pick by what the database reports:
 
-| Database                   | Follow                                                                                          |
-| -------------------------- | ----------------------------------------------------------------------------------------------- |
-| Core V03, helpers V07      | [From helpers V07 to V08](#from-helpers-v07-to-v08); no drain                                   |
-| Anything older             | [Upgrade an app](#upgrade-an-app): one transaction behind a stop-and-drain, no rolling upgrade  |
+| Database              | Follow                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| Core V03, helpers V08 | No schema migration; see [From 0.8.x or 0.9.x to 0.10.0](#from-08x-or-09x-to-0100)             |
+| Core V03, helpers V07 | [From helpers V07 to V08](#from-helpers-v07-to-v08); no drain                                  |
+| Anything older        | [Upgrade an app](#upgrade-an-app): one transaction behind a stop-and-drain, no rolling upgrade |
 
 Commands below target helpers V08. If the app's PgFlow release bundles V07, every `8` and `V08` is `7` and `V07`. Use the published version of the release you are moving to in the dependency requirement; `PgFlow.compatibility_report/0` shows what it bundles.
 
@@ -15,16 +16,16 @@ Commands below target helpers V08. If the app's PgFlow release bundles V07, ever
 
 Each release bundles a fixed latest core and helpers version. A bare `up()` installs that latest version.
 
-| Release        | Core | Helpers | `mix pgflow.setup` wrappers                               |
-| -------------- | ---- | ------- | --------------------------------------------------------- |
-| 0.1.0          | V01  | V01     | Bare `up()`                                               |
-| 0.1.1+         | V01  | V02     | Bare `up()`                                               |
-| 0.2.x          | V01  | V03     | Bare `up()`                                               |
-| 0.3.x          | V01  | V04     | Bare `up()`                                               |
-| 0.4.0          | V02  | V05     | Bare `up()`; adds `--upgrade`                             |
-| 0.5.0          | V02  | V06     | Bare `up()`; adds `escalate_permanently_stalled`          |
-| 0.7.0 to 0.7.2 | V03  | V07     | Pinned `up(version: N)`; shares a database with TS 0.17.x |
-| 0.8.0 to 0.9.0 | V03  | V08     | Pinned; adds recurring schedules without `pg_cron`        |
+| Release         | Core | Helpers | `mix pgflow.setup` wrappers                               |
+| --------------- | ---- | ------- | --------------------------------------------------------- |
+| 0.1.0           | V01  | V01     | Bare `up()`                                               |
+| 0.1.1+          | V01  | V02     | Bare `up()`                                               |
+| 0.2.x           | V01  | V03     | Bare `up()`                                               |
+| 0.3.x           | V01  | V04     | Bare `up()`                                               |
+| 0.4.0           | V02  | V05     | Bare `up()`; adds `--upgrade`                             |
+| 0.5.0           | V02  | V06     | Bare `up()`; adds `escalate_permanently_stalled`          |
+| 0.7.0 to 0.7.2  | V03  | V07     | Pinned `up(version: N)`; shares a database with TS 0.17.x |
+| 0.8.0 to 0.10.0 | V03  | V08     | Pinned; adds recurring schedules without `pg_cron`        |
 
 Helpers V05 requires core V02: it raises `PgFlow helpers V05 requires core V02 queue identity` on a core V01 database. Never pin helpers below 7 on core 3: replaying helpers V05 re-creates the four-argument `start_tasks` that V03 removed.
 
@@ -37,6 +38,15 @@ Helpers V05 requires core V02: it raises `PgFlow helpers V05 requires core V02 q
 | App that depends on pgflow but never installed its schema       | Bump the dependency (step 1), then [bootstrap.md](bootstrap.md) if needed |
 
 Every library and app sharing one database must target the same pgflow schema. A host can force one version with `override: true` on its `:pgflow` dependency, which works at runtime, but each library should still bump its own requirement and installation docs.
+
+## From 0.8.x or 0.9.x to 0.10.0
+
+0.10.0 bundles the same core V03 and helpers V08, so it needs no setup wrapper and no drain. A rolling deploy is fine.
+
+1. Bump the dependency ([step 1](#1-bump-the-dependency)) and deploy.
+2. Optional: run `mix pgflow_dashboard.gen.indexes` for the V02 dashboard indexes, in its own migration. Read [dashboard.md](dashboard.md#performance-indexes) first.
+
+It adds run search to the dashboard and to `PgFlow.Runs` ([public-api.md](public-api.md#search-runs)), and `error_message` on `PgFlow.RunSummary`.
 
 ## From helpers V07 to V08
 
@@ -56,9 +66,9 @@ The upgrade is forward-only. Downgrading V08 by hand drops every Elixir schedule
 
 ### 1. Bump the dependency
 
-1. Edit the `:pgflow` requirement to the release you are moving to, for example `{:pgflow, "~> 0.9.0"}`.
+1. Edit the `:pgflow` requirement to the release you are moving to, for example `{:pgflow, "~> 0.10.0"}`.
 2. Run `mix deps.unlock pgflow && mix deps.get`. Review the `mix.lock` diff. A plain `mix deps.get` or `mix deps.update pgflow` can also move pgflow's own dependencies (phoenix, phoenix_html, decimal, plug_crypto, ...); keep that churn only if you want it.
-3. Keep `phoenix`, `phoenix_live_view`, and `livefilter` in your deps. They are optional in pgflow's `mix.exs`, but the `PgFlowDashboard` modules compile unconditionally, so pgflow does not compile without them.
+3. Keep `phoenix`, `phoenix_live_view`, and `livefilter` in your deps if you use the dashboard. They are optional from 0.7.2, which skips the dashboard modules when they are missing. On 0.7.1 and older, pgflow does not compile without them.
 
 0.7.0 checks slugs at compile time in `use PgFlow.Flow` and `use PgFlow.Job`: an invalid flow, job, or step slug, an over-long queue name, or a case-insensitive step collision is a `CompileError`. Fix those in code first.
 

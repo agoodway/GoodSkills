@@ -62,12 +62,7 @@ Use equivalent content globs for legacy `tailwind.config.js` projects.
 
 The core-backed dashboard does not need `PgFlowDashboard.Migration`. Only historical external SQL consumers need those views/functions. For those consumers, use `mix pgflow.setup --upgrade --dashboard` during a coordinated PgFlow upgrade or generate a dedicated `mix pgflow_dashboard.gen.migration` wrapper.
 
-Optional high-traffic indexes are still available:
-
-```bash
-mix pgflow_dashboard.gen.indexes
-mix ecto.migrate
-```
+Optional high-traffic indexes come from `mix pgflow_dashboard.gen.indexes`, which must run as its own migration. See [dashboard.md](dashboard.md#performance-indexes).
 
 ## Verify
 
@@ -76,4 +71,4 @@ mix phx.routes | rg pgflow
 mix assets.build
 ```
 
-Boot the app and smoke-test overview, flows, jobs, crons, runs, worker detail, filtering, keyboard/mobile menu hooks, real-time updates, and the authenticated boundary. If data is absent, first call `PgFlow.Metrics.overview(MyApp.Repo)` in IEx; if filtering is broken, recheck LiveFilter, `NODE_PATH`, hooks, and Tailwind sources.
+Boot the app and smoke-test overview, flows, jobs, crons, runs, worker detail, filtering, run search (0.10.0 and later), keyboard/mobile menu hooks, real-time updates, and the authenticated boundary. If data is absent, first call `PgFlow.Metrics.overview(MyApp.Repo)` in IEx; if filtering is broken, recheck LiveFilter, `NODE_PATH`, hooks, and Tailwind sources.
