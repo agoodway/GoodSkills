@@ -1,6 +1,6 @@
 # Authzura
 
-Install, query, change and debug Authzura permissions in Elixir/Phoenix applications, with Hasura's metadata or standalone.
+Install, query, change and debug Authzura permissions in Elixir/Phoenix applications. Authzura keeps its rules in its own PostgreSQL tables, or enforces existing Hasura metadata through an adapter.
 
 ## Install
 
@@ -24,7 +24,7 @@ npx skills add agoodway/GoodSkills --skill authzura
 
 | Subcommand     | Purpose                                                          |
 | -------------- | ---------------------------------------------------------------- |
-| `setup`        | Add Authzura beside Hasura or standalone                         |
+| `setup`        | Add Authzura, with its own tables or beside Hasura               |
 | `query`        | Build sessions, read and write with permissions, filter safely   |
 | `permission`   | Add or change a role's rules with a migration                    |
 | `roles`        | Manage tenant roles, assignments and audit history (native mode) |

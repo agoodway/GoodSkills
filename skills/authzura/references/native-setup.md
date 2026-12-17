@@ -94,17 +94,19 @@ Set `DEPLOY_DATABASE_URL` only for the job that runs migrations or deletes old [
 ## Start the instances
 
 ```elixir
-authz = [tenant_session_variables: ["x-authzura-org-id", "x-authzura-user-id"]]
+authz = fn name, repo ->
+  [
+    name: name,
+    repo: repo,
+    tenant_session_variables: ["x-authzura-org-id", "x-authzura-user-id"]
+  ] ++ Application.get_env(:my_app, name, [])
+end
 
 children = [
   MyApp.Repo,
   MyApp.AdminRepo,
-  Supervisor.child_spec({Authzura, [name: MyApp.Authz, repo: MyApp.Repo] ++ authz},
-    id: MyApp.Authz
-  ),
-  Supervisor.child_spec({Authzura, [name: MyApp.AuthzAdmin, repo: MyApp.AdminRepo] ++ authz},
-    id: MyApp.AuthzAdmin
-  ),
+  {Authzura, authz.(MyApp.Authz, MyApp.Repo)},
+  {Authzura, authz.(MyApp.AuthzAdmin, MyApp.AdminRepo)},
   MyAppWeb.Endpoint
 ]
 ```
@@ -113,7 +115,7 @@ children = [
 - Both instances must have the same `tenant_session_variables`.
 - Requests use `MyApp.Authz`. Role administration uses `MyApp.AuthzAdmin`. A session works only with the instance that built it.
 - Keep `max_staleness` finite. Native mode refuses `:infinity`.
-- Add per-environment options as in [setup.md](setup.md#supervision).
+- `config :my_app, MyApp.Authz, ...` adds options per environment, as [the tests](testing.md#configuration) need.
 
 `Authzura.status(MyApp.Authz)` must show `ready?: true`. An empty policy is ready, and every role is refused until you add one.
 

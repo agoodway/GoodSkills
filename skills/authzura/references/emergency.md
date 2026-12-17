@@ -12,28 +12,28 @@ Take the fastest of these that stops the leak:
 
 - Turn off the route or feature, if a switch exists.
 - Stop issuing sessions with the role, if your login code can do that without a deploy.
-- Native mode, one user or one tenant role: `Authzura.Assignments.revoke/2`, or `Authzura.Roles.delete/2`. Sessions built after that are refused.
-- Remove the role's permission with step 2. The role then gets `:forbidden`, which is safer than other customers' rows.
+- Native mode, one user or one tenant role: `Authzura.Assignments.revoke/2`, or `Authzura.Roles.delete/2`. Sessions built after that are refused. One already built, as in an open LiveView, keeps an assignment until it is built again. With `assignments: :claims`, `revoke/2` changes nothing: stop issuing the claim.
+- Remove the role's permission with step 2. The role then gets `:forbidden`, which is safer than other customers' rows. This does not stop a role set as `admin_role`: no rule limits it.
 
 ## 2. Change the rule without a deploy
 
 A rule change is only a database write. Running nodes load it within `poll_interval`, 5 seconds by default.
 
-**No `metadata: :migrations` (Hasura mode):** fix the permission where you always change it, in Hasura or in the metadata directory. Fix the directory too, or the next apply brings the fault back.
+**Hasura mode without `metadata: :migrations`:** fix the permission where you always change it, in Hasura or in the metadata directory. Fix the directory too, or the next apply brings the fault back.
 
-**Migrations own the rules, or native mode:**
+**Native mode, or migrations own the metadata:**
 
 1. Check out the commit that production runs. Point the repo at production with the deploy login. Generating only reads.
 2. Generate the step from what is stored.
 
    ```bash
-   # Hasura mode: table:operation:role
-   mix authzura.gen.metadata_migration fix_editor_note --repo MyApp.Repo \
-     --permission public.note:select:editor
-
    # Native mode: role:table:operation
    mix authzura.gen.native_migration fix_editor_note --repo MyApp.Repo \
      --permission editor:public.note:select
+
+   # Hasura mode: table:operation:role
+   mix authzura.gen.metadata_migration fix_editor_note --repo MyApp.Repo \
+     --permission public.note:select:editor
    ```
 
    Edit only `to:`. If the right rule is not certain yet, add `--drop`. It writes `to: :absent`, which denies the role.
@@ -51,12 +51,12 @@ A rule change is only a database write. Running nodes load it within `poll_inter
    `--to` also runs every older pending migration. If one is listed, stop and decide about it first.
 6. Put the same file, with the same version, in the main branch now. The pipeline finds it recorded and skips it.
 
-If polling is off (`poll_interval: nil`), call `Authzura.reload(MyApp.Authz)` on every node.
+Then call `Authzura.reload(MyApp.Authz)` on every node. It must return `:ok`. A node that cannot load the new rules keeps the leaking ones until `max_staleness` passes.
 
 ## 3. Verify
 
-- In production, read as the role with two organizations. Each must see only its own rows.
 - `Authzura.status(MyApp.Authz)` on each node: `fresh?` is true and `last_error` is nil.
+- In production, read as the role with new sessions of two organizations. Each must see only its own rows.
 - Only then turn the route back on.
 
 ## 4. Afterwards

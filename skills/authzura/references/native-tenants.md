@@ -1,6 +1,6 @@
 # Tenant roles, assignments and sessions
 
-Authzura stores and enforces them. Your app decides who may manage them. Before every call on this page, check that the caller administers this tenant. Take the tenant from their verified login, never from the request.
+Authzura stores and enforces them. Your app decides who may manage them. Before every write on this page, check that the caller administers this tenant. Take the tenant from their verified login, never from the request.
 
 Writes use the instance with write access, here `MyApp.AuthzAdmin`. See [native-setup.md](native-setup.md#three-database-logins).
 
@@ -20,7 +20,7 @@ Authzura.Assignments.grant(MyApp.AuthzAdmin,
 - `role:` is a UUID. A name returns `:forbidden`.
 - `expires_at` is the first moment without the role. Leave it out for no expiry. A second `grant` replaces it.
 - `tenant`, the subject id and `actor` are strings. Use ids that are never given to another person, so no email addresses.
-- `grant` accepts any system role, also one with more rights than the caller has. Keep a list in your app of the roles an administrator may assign, and refuse the rest.
+- `grant` accepts any system role, and `Authzura.Roles.create/2` any `base:`, also one with more rights than the caller has. Keep a list in your app of the system roles an administrator may hand out. Refuse the rest in both calls, and refuse to assign or edit a tenant role built on one of them.
 
 `Authzura.Assignments.revoke/2` takes `tenant:`, `subject:` and `role:`. `revoke_subject/2` removes all roles of a subject in one `tenant:`, or in every tenant if you leave that out. Call it when you delete a user. `list_for_subject/2` and `list_for_role/2` each need a `tenant:`, and also return expired rows.
 
@@ -94,17 +94,19 @@ A tenant role narrows one system role, its base. It can never allow more.
 
 Then assign `role_id` with `grant`, in the same tenant.
 
-| The role may                                         | The role may not                                                     |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| Leave out tables, operations and columns             | Use an operation the base lacks (`:not_in_base`)                     |
-| Add a `filter` or `check` on top of the base's       | Filter on a column the base cannot select                            |
-| Lower the `row_limit`                                | Use relationships, `exists` or regular expressions in a filter       |
-| Compare with variables in `tenant_session_variables` | Use other variables, `presets`, `backend_only` or database functions |
+| The role may                                         | The role may not                                                       |
+| ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| Leave out tables, operations and columns             | Use an operation the base lacks, or write where the base cannot select |
+| Add a `filter` or `check` on top of the base's       | Filter on a column the base cannot select                              |
+| Lower the `row_limit`                                | Use relationships, `exists` or regular expressions in a filter         |
+| Compare with variables in `tenant_session_variables` | Use other variables, `presets`, `backend_only` or database functions   |
+
+A refused definition returns `{:error, {:invalid_role, diagnostics}}`. The `reason` of each diagnostic says why, such as `:not_in_base` or `:write_requires_base_select`.
 
 Your app must handle:
 
-- **The name.** It must match `^[a-z][a-z0-9_]*$`, be new in this tenant, and not be a system role's name. All three fail with the same `:invalid_role`. Store the label "Reviewer" in your own table, because Authzura has no field for it.
-- **Columns the base lacks.** They are dropped without an error. Offer only what `Authzura.Roles.describe(MyApp.AuthzAdmin, base: "member")` returns, and compare before you save.
+- **The name.** It must match `^[a-z][a-z0-9_]*$`, be new in this tenant, and not be a system role's name. All three give the same `reason`, `:invalid_role`. Store the label "Reviewer" in your own table, because Authzura has no field for it.
+- **Columns the base lacks.** They are saved without an error and have no effect, until a migration adds the column to the base: then the tenant role has it too. Refuse them before you save. `Authzura.Roles.describe(MyApp.AuthzAdmin, base: "member")` gives the columns for `:select` only. `copy_from_base/2` below gives them for each operation. Review the tenant roles before you widen a base.
 - **Two people editing.** `Authzura.Roles.update/2` takes `id:`, `tenant:`, `lock_version:`, `name:` and `permissions:`. The list replaces all permissions. `{:error, :stale}` means someone else saved first.
 - **The list of roles.** There is no function that lists a tenant's roles. Keep the returned ids in your own table.
 

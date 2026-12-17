@@ -8,6 +8,8 @@
 | No `metadata: :migrations`, no Hasura server | The metadata directory and `mix authzura.metadata.apply --repo MyApp.Repo --dir hasura/metadata`. Use `--dry-run` first. In a release: `Authzura.Sources.Hasura.Apply.run/2` |
 | `config :authzura, metadata: :migrations`    | Migrations, as below. `apply` refuses, and nobody may edit in the console                                                                                                    |
 
+`apply` replaces the whole stored metadata, so what the directory lacks is removed. Read every `removed` and `widened` line of the dry run. `Apply.run/2` does not read the configuration: pass `metadata: Application.get_env(:authzura, :metadata)`, or it overwrites rules that migrations own.
+
 To move to migrations, follow [leaving-hasura.md](leaving-hasura.md).
 
 ## Check the rules
@@ -16,8 +18,8 @@ To move to migrations, follow [leaving-hasura.md](leaving-hasura.md).
 mix authzura.check --repo MyApp.Repo --strict
 ```
 
-- `deny ...` is a read permission that Authzura refuses when the role uses it.
-- `warning ...` on `insert`, `update` or `delete` is a write rule it cannot enforce, such as `validate_input`. Authzura denies that write. Hasura still allows it.
+- `deny ...` is a read permission, relationship or function grant that Authzura refuses when a role uses it.
+- `warning ...` on `insert`, `update` or `delete` is a write rule it cannot enforce, such as `validate_input`. Authzura denies that write. Hasura still applies the rule.
 - The exit code is 1 for a `deny`, and with `--strict` also for a warning. `--repo` is required.
 
 ## Write a migration
@@ -33,7 +35,7 @@ mix authzura.check --repo MyApp.Repo --strict
    `from:` is the stored value, `to:` is a copy to edit. For a rule that does not exist, both are `:absent`.
 2. Edit only `to:`. Keep every key you do not mean to change.
 3. Run `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate` on a development database.
-4. Write the readable copy again and commit it with the migration: `mix authzura.metadata.dump --repo MyApp.Repo --dir priv/metadata`. Never edit those files by hand. They change no rule.
+4. Write the readable copy again and commit it with the migration: `mix authzura.metadata.dump --repo MyApp.Repo --dir priv/metadata`. Never edit those files by hand. They change no rule. Look for secrets in the dump and in the migration before you commit: the tasks do not recognise all of them.
 
 This gives `viewer` a new permission and gives `editor` one more column:
 
@@ -94,7 +96,7 @@ end
 | `:update` | `columns`, `filter`, `check`, `set`, `backend_only`                     |
 | `:delete` | `filter`, `backend_only`                                                |
 
-A new table needs its `{:table, ...}` step before its permissions. To remove a table with all that depends on it, generate with `--drop`. A drop never cascades by itself.
+A new table needs its `{:table, ...}` step before its permissions. To remove a table with all that depends on it, generate with `--drop`. A drop never cascades by itself. Rewrite or drop by hand each permission the generator warns about.
 
 ## What can share a migration
 
@@ -108,16 +110,16 @@ A new table needs its `{:table, ...}` step before its permissions. To remove a t
 
 A refused migration writes nothing. Fix the cause. Never change the stored row to make it pass.
 
-| `Authzura.Migration.Error`                    | Meaning                                                             | Do                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `:mismatch`                                   | The stored value is not `from:`. Someone changed it elsewhere       | Find out who and why, then generate the migration again                 |
-| `:denied`                                     | Some permission cannot be enforced. The message names it            | Rewrite it. Old denials must all be cleared in this same `transition/1` |
-| `:has_dependents`                             | The drop leaves permissions or relationships behind                 | Generate with `--drop`                                                  |
-| `:missing_parent`                             | The table is not tracked, or the database holds no metadata         | Add the table step, or check that this is the right database            |
-| `:no_transaction`                             | `@disable_ddl_transaction true`                                     | Split the migration                                                     |
-| `:invalid_value`                              | A key Authzura does not know, often a typing mistake                | Correct it                                                              |
-| `:unvalidated_source`, `:unvalidated_sources` | Another source is addressed, or also holds tables                   | Migrations support one source with tables                               |
-| `:catalog`                                    | Another process holds or changed the row, or the catalog is foreign | Stop the other writer and run again                                     |
+| `Authzura.Migration.Error`                    | Meaning                                                                                 | Do                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `:mismatch`                                   | The stored value is not `from:`. Someone changed it elsewhere                           | Find out who and why, then generate the migration again                        |
+| `:denied`                                     | Some permission cannot be enforced. The message names it                                | Rewrite it. Old denials must all be cleared in this same `transition/1`        |
+| `:has_dependents`                             | The drop leaves permissions or relationships behind                                     | Generate with `--drop`, and fix the permissions it warns about                 |
+| `:missing_parent`                             | The table is not tracked, or the database holds no metadata                             | Add the table step, or check that this is the right database                   |
+| `:no_transaction`                             | `@disable_ddl_transaction true`                                                         | Split the migration                                                            |
+| `:invalid_value`                              | A key Authzura does not know, often a typing mistake                                    | Correct it                                                                     |
+| `:unvalidated_source`, `:unvalidated_sources` | Another source is addressed, or also holds tables or functions                          | Migrations support one source with content                                     |
+| `:catalog`                                    | Another process holds or changed the row, or the catalog is foreign, partial or damaged | For another writer, stop it and run again. Otherwise stop and read the message |
 
 One case needs a manual edit: a stored row that Authzura refuses to read at all. Follow "Repairing a stored row by hand" in the guide below, on a restored copy first. Its SQL is the one in [leaving-hasura.md](leaving-hasura.md#restore-the-saved-row), with a corrected copy of the row as the file.
 

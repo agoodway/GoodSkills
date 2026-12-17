@@ -6,8 +6,8 @@
 | ----------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `:forbidden`                                    | No usable rule for this role, table and operation, or no live assignment   | Follow [A role is denied](#a-role-is-denied)                                                           |
 | `:root_field_disabled`                          | The rule turns off this kind of read                                       | Use `get/4` if only reads by key are on, or change the rule                                            |
-| `{:forbidden_columns, columns}`                 | A named column is not granted, or does not exist                           | Remove it from the request, or grant it                                                                |
-| `{:missing_session_variable, name}`             | The session lacks it, or it was passed without a prefix and dropped        | Add it with its `x-hasura-` prefix (native also takes `x-authzura-`)                                   |
+| `{:forbidden_columns, columns}`                 | A named column is not granted, or does not exist                           | Remove it. Grant it only if the role may read its values                                               |
+| `{:missing_session_variable, name}`             | The session lacks it, or it was passed without a prefix and dropped        | Add it with its prefix: `x-authzura-` in native mode, else `x-hasura-`                                 |
 | `{:invalid_session_value, name, reason}`        | The variable does not fit the column's type                                | Fix the value where the session is built                                                               |
 | `{:invalid_session, :role_not_allowed, role}`   | The requested role is not in `allowed_roles`                               | Refuse the request                                                                                     |
 | `{:invalid_session, :role_required, nil}`       | Native: the user has several live roles                                    | Ask which role, and pass `requested_role:`                                                             |
@@ -50,18 +50,18 @@ Run these in order, in a console of the running app.
 
 1. `Authzura.status(MyApp.Authz)`. `ready?` and `fresh?` must be true.
 2. `session.role` and `session.vars`. Is it the role you expect? Native sessions hold the role's UUID. `vars["x-hasura-role"]` has the name, for a tenant role the name of its base.
-3. `Authzura.permission(session, MyApp.Note, instance: MyApp.Authz)`. `{:ok, permission}` shows the filter, columns and limit in force.
+3. `Authzura.permission(session, MyApp.Note, instance: MyApp.Authz)`. `{:ok, permission}` shows the filter, columns and limit in force for reads. For a write, call `Authzura.write_scope/4` with the operation.
 4. If that is `{:error, :forbidden}`, look for a rule that was refused:
 
    ```elixir
    {:ok, found} = Authzura.diagnostics(MyApp.Authz)
-   Enum.filter(found, &(&1.severity == :deny and &1.role == "viewer"))
+   Enum.filter(found, &(&1.role in [session.role, nil]))
    ```
 
-   An entry means the rule is stored and Authzura cannot enforce it. Its `path` and `reason` name the part to rewrite. No entry means there is no rule: the table is not tracked, or the role has no permission for this operation.
+   An entry means the rule is stored and Authzura cannot enforce it. Its `path` and `reason` name the part to rewrite. `role: nil` is a fault in a relationship or function. A refused write rule in Hasura mode is a `:warning`. No entry means the table is not tracked, the role has no permission for this operation, or the permission is `backend_only`.
 5. If the rule looks right and rows are missing, compare the session's values with the rows. `{:ok, []}` is a working rule that matches nothing.
 
-For a native tenant role, pass its UUID: `Authzura.diagnostics(MyApp.Authz, role: role_id)`.
+In native mode `role` is the UUID, also where a claims session holds the name. For a tenant role, read with it once, then call `Authzura.diagnostics(MyApp.Authz, role: role_id)`. Before that read it returns `{:error, :not_ready}`.
 
 ## A change does not show
 

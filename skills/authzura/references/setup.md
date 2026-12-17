@@ -20,7 +20,7 @@ For native mode, do [native-setup.md](native-setup.md) first. It installs the sc
 {:yaml_elixir, "~> 2.12"}
 ```
 
-If you add `jose`, `igniter` or `yaml_elixir` after Authzura was compiled, its optional modules and tasks are missing. Rebuild it: `mix deps.clean authzura --build && mix deps.compile authzura`.
+If you add `jose` or `igniter` after Authzura was compiled, its optional modules and tasks are missing. Rebuild it: `mix deps.clean authzura --build && mix deps.compile authzura`.
 
 ## Supervision
 
@@ -35,7 +35,7 @@ children = [
 ]
 ```
 
-Pass `instance: MyApp.Authz` to every call. Without it a call goes to an instance named `Authzura` and returns `{:error, :not_ready}`. `status/1`, `diagnostics/1` and `reload/1` take the instance as their argument instead.
+Pass `instance: MyApp.Authz` to every call. Without it a call goes to the instance named `Authzura`: `{:error, :not_ready}` if there is none, other rules if there is one. `status/1`, `diagnostics/1` and `reload/1` take the instance as their argument instead.
 
 Until the first load finishes, every read returns `{:error, :not_ready}`. Check with `Authzura.status(MyApp.Authz)`: `ready?` and `fresh?` must be true.
 
@@ -60,7 +60,7 @@ Do not raise `max_staleness` or turn polling off in production. A revoked permis
 
 Nothing is installed in the database. Authzura reads the same metadata row Hasura uses, and loads each change Hasura applies within `poll_interval`.
 
-1. Start the instance with `source: {Authzura.Sources.Hasura, []}`. Without it, the instance looks for the `authzura` schema and never gets ready.
+1. Start the instance with `source: {Authzura.Sources.Hasura, []}`. Without it the instance reads the `authzura` schema: it never gets ready, or, if that schema exists, it enforces other rules.
 2. Give the application's database login `USAGE` on schema `hdb_catalog` and `SELECT` on `hdb_catalog.hdb_metadata`.
 3. If `hdb_catalog` is in another database, name its repo: `source: {Authzura.Sources.Hasura, repo: MyApp.MetadataRepo}`.
 4. List what Authzura cannot enforce: `mix authzura.check --repo MyApp.Repo --strict`. Add `--metadata-repo MyApp.MetadataRepo` for a separate database. Read every line. See [hasura-policy.md](hasura-policy.md#check-the-rules).

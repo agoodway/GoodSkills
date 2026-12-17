@@ -58,7 +58,7 @@ Other flags: `--role name`, `--table s.t`, `--relationship s.t:object:name`, `--
 | `:update` | `columns`, `filter` | `check`, `presets`, `backend_only`                               |
 | `:delete` | `filter`            | `backend_only`                                                   |
 
-List every column by name. `"*"` is refused.
+List every column by name. `"*"` is refused. A missing `columns` is not: it grants no column.
 
 ## Filter syntax
 
@@ -77,7 +77,7 @@ A stored filter or check is `{"v": 1, "where": expression}`. A stored preset is 
 | Row in a table    | `{"exists": {"table": ["public", "membership"], "where": expression}}` | `_exists` with `_table` and `_where`              |
 | Every row         | `{"and": []}`                                                          | `{}`                                              |
 
-- In native mode the string `"X-Hasura-Org-Id"` is only text. The rule then matches no row.
+- In native mode the string `"X-Hasura-Org-Id"` is only text. The rule compares the column with that text, not with the session.
 - Each native object has exactly one key. `{"a": ..., "b": ...}` is refused. Use `and`.
 - `exists` and relationships work only in system roles.
 - The rest of the native operators are in `deps/authzura/lib/authzura/sources/native/filter.ex`.
@@ -86,19 +86,20 @@ A stored filter or check is `{"v": 1, "where": expression}`. A stored preset is 
 
 Removing a role that is in use refuses with `:has_dependents`, also in a rollback. Nothing is deleted for you. A raw `DELETE` in SQL would remove the assignments without an audit record, so never use it.
 
-1. Give its users another role, and ship code that no longer grants the old one.
+1. Give its users another role that allows no more than they have now, and ship code that no longer grants the old one or builds tenant roles on it.
 2. List what depends on it. There is no API for this across tenants. Reading the `authzura` tables with SQL is fine. Writing to them is not.
 
    ```sql
-   SELECT id, tenant_id, name FROM authzura.roles
-   WHERE base_role_id = '8f3b8a52-6c0e-4c61-9d2a-3a5f0b7e1c11';
+   SELECT r.*, (SELECT jsonb_agg(p) FROM authzura.permissions p WHERE p.role_id = r.id) AS permissions
+   FROM authzura.roles r WHERE r.base_role_id = '8f3b8a52-6c0e-4c61-9d2a-3a5f0b7e1c11';
 
-   SELECT tenant_id, subject_type, subject_id, expires_at FROM authzura.user_roles
-   WHERE role_id = '8f3b8a52-6c0e-4c61-9d2a-3a5f0b7e1c11';
+   SELECT * FROM authzura.user_roles
+   WHERE role_id = '8f3b8a52-6c0e-4c61-9d2a-3a5f0b7e1c11' OR role_id IN
+     (SELECT id FROM authzura.roles WHERE base_role_id = '8f3b8a52-6c0e-4c61-9d2a-3a5f0b7e1c11');
    ```
 
-3. Save both lists. A rollback restores the role and its permissions, not these rows.
-4. Tell the customers whose tenant roles go away. Remove each tenant role with `Authzura.Roles.delete/2`, then each assignment, expired ones too, with `Authzura.Assignments.revoke/2`. Both write audit records.
+3. Save both lists. A rollback restores the role and its permissions, not the tenant roles, their permissions or any assignment.
+4. Tell the customers whose tenant roles go away. Remove each tenant role with `Authzura.Roles.delete/2`, which also removes its assignments, then each assignment of the role itself, expired ones too, with `Authzura.Assignments.revoke/2`. Both write audit records.
 5. Generate and run the migration. `--drop` removes the role's own permissions first.
 
    ```bash

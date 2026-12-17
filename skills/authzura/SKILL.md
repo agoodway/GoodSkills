@@ -1,6 +1,6 @@
 ---
 name: authzura
-description: "Use when an Elixir/Phoenix app depends on Authzura or needs row and column permissions on Ecto reads and writes; installing it beside Hasura or standalone without Hasura; adding or changing role permissions, tenant roles or role assignments by migration or at runtime; retiring a Hasura server while keeping its permissions; a list endpoint that takes filters or sorting from the request; errors such as :forbidden, :not_ready, :stale_permissions, :forbidden_columns or Authzura.Migration.Error; leaking or missing rows for a role; testing permission rules; or invoking `/authzura`."
+description: "Use when an Elixir/Phoenix app uses or is to get Authzura for row and column permissions on Ecto reads and writes: installing it; adding or changing its roles, permissions, tenant roles or role assignments by migration or at runtime; passing request filters or sorting through it; leaking or missing rows for an Authzura role; Authzura errors such as :stale_permissions, :forbidden_columns or Authzura.Migration.Error; testing its permission rules; enforcing existing Hasura permissions through its adapter, or retiring a Hasura server while keeping them; or invoking `/authzura`."
 ---
 
 # Authzura
@@ -13,13 +13,13 @@ These references were checked against Authzura 0.1.0. Read the installed version
 
 Look at the `{Authzura, ...}` child in the supervision tree.
 
-| What you see                                                  | Mode                        | Rules are changed with                                       |
-| ------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------ |
-| `source: {Authzura.Sources.Hasura, ...}`                      | Hasura, Hasura owns them    | Hasura's metadata workflow                                   |
-| The same, and `config :authzura, metadata: :migrations`       | Hasura, migrations own them | `Authzura.Migration`                                         |
-| No `source:`, or `source: {Authzura.Sources.Native, ...}`     | Native                      | `Authzura.Native.Migration`, and `Authzura.Roles` at runtime |
-| No child yet, and the database has `hdb_catalog.hdb_metadata` | Hasura                      | start at [setup](references/setup.md)                        |
-| No child yet, and no `hdb_catalog` schema                     | Native                      | start at [native setup](references/native-setup.md)          |
+| What you see                                                   | Mode                        | Rules are changed with                                              |
+| -------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------- |
+| No `source:`, or `source: {Authzura.Sources.Native, ...}`      | Native, the default         | `Authzura.Native.Migration`, and `Authzura.Roles` at runtime        |
+| `source: {Authzura.Sources.Hasura, ...}`                       | Hasura, Hasura owns them    | Hasura's metadata workflow                                          |
+| The same, and `config :authzura, metadata: :migrations`        | Hasura, migrations own them | `Authzura.Migration`                                                |
+| No child yet                                                   | Native                      | start at [native setup](references/native-setup.md)                 |
+| No child yet, and the app must keep the rules in `hdb_catalog` | Hasura                      | start at [the adapter](references/setup.md#beside-a-running-hasura) |
 
 The two modes differ in filter syntax, migration module and session building. Never carry a sample from one into the other.
 
@@ -27,18 +27,18 @@ The two modes differ in filter syntax, migration module and session building. Ne
 
 Read only the references needed for the request:
 
-| Request                                                             | Reference                                                    |
-| ------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `setup`: add the dependency, the instance, its options              | [references/setup.md](references/setup.md)                   |
-| `query`: sessions, JWT, reads, request filters, writes, functions   | [references/querying.md](references/querying.md)             |
-| `debug`: error reasons, HTTP answers, stale rules, a denied role    | [references/debugging.md](references/debugging.md)           |
-| `test`: permission tests in the app, SQL sandbox                    | [references/testing.md](references/testing.md)               |
-| `emergency`: a rule leaks rows in production now                    | [references/emergency.md](references/emergency.md)           |
-| `permission` in Hasura mode: metadata migrations, checks, refusals  | [references/hasura-policy.md](references/hasura-policy.md)   |
-| `leave-hasura`: take over the metadata and retire the server        | [references/leaving-hasura.md](references/leaving-hasura.md) |
-| `setup` in native mode: schema, database logins, instances          | [references/native-setup.md](references/native-setup.md)     |
-| `permission` in native mode: system roles, filters, dropping a role | [references/native-policy.md](references/native-policy.md)   |
-| `roles`: tenant roles, assignments, expiry, sessions, audit         | [references/native-tenants.md](references/native-tenants.md) |
+| Request                                                            | Reference                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `setup`: schema, database logins, instances                        | [references/native-setup.md](references/native-setup.md)     |
+| `setup`: dependencies, instance options, the Hasura adapter        | [references/setup.md](references/setup.md)                   |
+| `permission`: system roles, filters, dropping a role               | [references/native-policy.md](references/native-policy.md)   |
+| `roles`: tenant roles, assignments, expiry, sessions, audit        | [references/native-tenants.md](references/native-tenants.md) |
+| `query`: sessions, JWT, reads, request filters, writes, functions  | [references/querying.md](references/querying.md)             |
+| `debug`: error reasons, HTTP answers, stale rules, a denied role   | [references/debugging.md](references/debugging.md)           |
+| `test`: permission tests in the app, SQL sandbox                   | [references/testing.md](references/testing.md)               |
+| `emergency`: a rule leaks rows in production now                   | [references/emergency.md](references/emergency.md)           |
+| `permission` in Hasura mode: metadata migrations, checks, refusals | [references/hasura-policy.md](references/hasura-policy.md)   |
+| `leave-hasura`: take over the metadata and retire the server       | [references/leaving-hasura.md](references/leaving-hasura.md) |
 
 For `/authzura help` or an unknown or missing subcommand, list: `setup`, `query`, `permission`, `roles`, `leave-hasura`, `emergency`, `debug`, `test`, `help`. Then follow the matching reference.
 
@@ -54,7 +54,7 @@ For `/authzura help` or an unknown or missing subcommand, list: `setup`, `query`
 - Never run `mix authzura.metadata.apply` without `--dry-run` against a database whose rules you are adopting.
 - Never drop the `hdb_catalog` schema. In Hasura mode it holds the rules, also after the Hasura server is gone.
 - Never set `authzura.system_write` in application code or by hand in SQL.
-- Keep `admin_role` unset unless the owner asks for a role that bypasses every read rule. Never take an instance option from a request.
+- Keep `admin_role` unset unless the owner asks for a role that bypasses every read rule and may call every tracked function. Never take an instance option from a request.
 - Running a migration against production needs the owner's explicit approval.
 
 $ARGUMENTS
