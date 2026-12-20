@@ -2,6 +2,16 @@
 
 An upgrade never changes the mode. The instance keeps the `source:` it was configured with: an app on the Hasura source stays on it, and an app without `source:` stays on the native one. Moving the rules is a separate job: [hasura-to-native.md](hasura-to-native.md).
 
+## Contents
+
+- [Releases and schema](#releases-and-schema)
+- [Find the current state](#find-the-current-state)
+- [Steps for every upgrade](#steps-for-every-upgrade)
+- [From 0.1.0 to 0.1.1](#from-010-to-011)
+- [From 0.1.x to 0.2.0](#from-01x-to-020)
+- [Verify](#verify)
+- [Go back](#go-back)
+
 ## Releases and schema
 
 | Release | Native schema | Migration needed from the previous release | Follow                             |

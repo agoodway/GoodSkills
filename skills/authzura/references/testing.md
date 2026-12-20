@@ -2,6 +2,13 @@
 
 Test each role with rows of two organizations, and assert what it must not see. A test with rows of one organization also passes when the rule filters nothing.
 
+## Contents
+
+- [Configuration](#configuration)
+- [A permission test](#a-permission-test)
+- [What the sandbox breaks](#what-the-sandbox-breaks)
+- [Check the rules in CI](#check-the-rules-in-ci)
+
 ## Configuration
 
 The instance checks for changes in its own process, which owns no sandbox connection. Turn polling off in `config/test.exs`:

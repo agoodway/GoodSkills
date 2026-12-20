@@ -15,6 +15,16 @@ This is not the same job as retiring the server:
 
 Neither needs the other. If the server only has to go, use leaving-hasura. A server that still answers clients enforces its own copy of the rules, which no longer follows the native ones.
 
+## Contents
+
+- [Order of the deploys](#order-of-the-deploys)
+- [1. Prepare](#1-prepare)
+- [2. Convert](#2-convert)
+- [3. Compare while both exist](#3-compare-while-both-exist)
+- [4. Switch](#4-switch)
+- [5. Clean up](#5-clean-up)
+- [Go back](#go-back)
+
 ## Order of the deploys
 
 Never put two of these in one deploy. Each one holds before the next starts.
@@ -25,6 +35,20 @@ Never put two of these in one deploy. Each one holds before the next starts.
 | 2. Convert  | The conversion migration                                     | Hasura         |
 | 3. Switch   | `source:`, `assignments: :claims`, native request filters    | Native         |
 | 4. Clean up | The check line removed                                       | Native         |
+
+Copy this list and tick it off as you go. The work spans several deploys.
+
+```
+- [ ] Rehearsed every step on a restored copy of production
+- [ ] Deploy 1: schema and grants. `mix authzura.check --native` exits 0
+- [ ] Rules frozen, and the output of `mix authzura.check --strict` saved
+- [ ] Converted. Every `refused:`, `ignored:` and `not read:` line handled
+- [ ] Deploy 2: conversion. Its check passed on every database
+- [ ] `Authzura.Compare.run/2` reports no difference in production
+- [ ] Deploy 3: `source:`, `assignments: :claims` and request filters together
+- [ ] Every node ready, every important role verified, freeze lifted
+- [ ] Deploy 4: check line removed, CI on the native checks
+```
 
 Do the whole list once on a restored copy of production. Running a migration against production needs the owner's approval each time.
 

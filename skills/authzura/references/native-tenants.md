@@ -4,6 +4,13 @@ Authzura stores and enforces them. Your app decides who may manage them. Before 
 
 Writes use the instance with write access, here `MyApp.AuthzAdmin`. See [native-setup.md](native-setup.md#three-database-logins).
 
+## Contents
+
+- [Assign a role](#assign-a-role)
+- [Build the session](#build-the-session)
+- [Let a customer define a role](#let-a-customer-define-a-role)
+- [Audit history](#audit-history)
+
 ## Assign a role
 
 ```elixir

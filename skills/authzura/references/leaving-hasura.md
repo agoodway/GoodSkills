@@ -2,6 +2,15 @@
 
 The rules stay in `hdb_catalog.hdb_metadata`. Ecto migrations change them from now on, and the server goes. The instance keeps `source: {Authzura.Sources.Hasura, []}` for good: without it the app enforces the native rules instead. To move the rules into Authzura's own tables, follow [hasura-to-native.md](hasura-to-native.md), not this page. Follow the steps in order and stop at the first refusal.
 
+## Contents
+
+- [Before you start](#before-you-start)
+- [Steps 1 to 5: only read production](#steps-1-to-5-only-read-production)
+- [Step 6: switch](#step-6-switch)
+- [Step 7: verify](#step-7-verify)
+- [A fresh database](#a-fresh-database)
+- [Rollback](#rollback)
+
 ## Before you start
 
 Ask the owner about what disappears with the server. Authzura replaces only its permissions.

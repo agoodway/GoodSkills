@@ -2,6 +2,14 @@
 
 System roles belong to the application and change only by migration. Customers' own roles are data. See [native-tenants.md](native-tenants.md). If the instance still enforces Hasura rules, see [hasura-to-native.md](hasura-to-native.md#change-a-rule-before-the-switch) first.
 
+## Contents
+
+- [Add a role](#add-a-role)
+- [Change a role](#change-a-role)
+- [Filter syntax](#filter-syntax)
+- [Review the rules in files](#review-the-rules-in-files)
+- [Remove a role](#remove-a-role)
+
 ## Add a role
 
 ```elixir

@@ -1,5 +1,15 @@
 # Change rules in Hasura mode
 
+## Contents
+
+- [Who owns the rules](#who-owns-the-rules)
+- [Check the rules](#check-the-rules)
+- [Write a migration](#write-a-migration)
+- [Addresses](#addresses)
+- [What can share a migration](#what-can-share-a-migration)
+- [Refusals](#refusals)
+- [Database privileges](#database-privileges)
+
 ## Who owns the rules
 
 | Configuration                                | Change rules with                                                                                                                                                            |

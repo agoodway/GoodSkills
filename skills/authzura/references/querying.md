@@ -2,6 +2,16 @@
 
 Sessions and request filters differ between the modes. The calls that read and write are the same.
 
+## Contents
+
+- [Build a session](#build-a-session)
+- [Choose the function](#choose-the-function)
+- [Filters and sorting from the request](#filters-and-sorting-from-the-request)
+- [Read and write in one context module](#read-and-write-in-one-context-module)
+- [Writes](#writes)
+- [Database functions](#database-functions)
+- [filter_rows](#filter_rows)
+
 ## Build a session
 
 A session is one role and its variables. Roles are never merged.

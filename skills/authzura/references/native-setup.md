@@ -4,6 +4,14 @@ Authzura keeps roles, rules and assignments in its own `authzura` schema. Do not
 
 Add the dependency first. See [setup.md](setup.md#dependencies). PostgreSQL 18 is required.
 
+## Contents
+
+- [Three database logins](#three-database-logins)
+- [Install the schema](#install-the-schema)
+- [Grant rights on your own tables](#grant-rights-on-your-own-tables)
+- [Configure the repos](#configure-the-repos)
+- [Start the instances](#start-the-instances)
+
 ## Three database logins
 
 | Login    | Used by                                     | May                                                 |
