@@ -10,7 +10,7 @@
 
 `apply` replaces the whole stored metadata, so what the directory lacks is removed. Read every `removed` and `widened` line of the dry run. `Apply.run/2` does not read the configuration: pass `metadata: Application.get_env(:authzura, :metadata)`, or it overwrites rules that migrations own.
 
-To move to migrations, follow [leaving-hasura.md](leaving-hasura.md).
+To move to migrations, follow [leaving-hasura.md](leaving-hasura.md). To move the rules to native mode, follow [hasura-to-native.md](hasura-to-native.md). Between its conversion and the switch, make each change [on both sides](hasura-to-native.md#change-a-rule-before-the-switch).
 
 ## Check the rules
 
@@ -35,7 +35,7 @@ mix authzura.check --repo MyApp.Repo --strict
    `from:` is the stored value, `to:` is a copy to edit. For a rule that does not exist, both are `:absent`.
 2. Edit only `to:`. Keep every key you do not mean to change.
 3. Run `mix ecto.migrate`, `mix ecto.rollback`, `mix ecto.migrate` on a development database.
-4. Write the readable copy again and commit it with the migration: `mix authzura.metadata.dump --repo MyApp.Repo --dir priv/metadata`. Never edit those files by hand. They change no rule. Look for secrets in the dump and in the migration before you commit: the tasks do not recognise all of them.
+4. Write the readable copy again and commit it with the migration: `mix authzura.metadata.dump --repo MyApp.Repo --dir priv/metadata`. Never edit those files by hand. They change no rule. The directory must not be a symbolic link, nor hold a native dump. Look for secrets in the dump and in the migration before you commit: the tasks do not recognise all of them.
 
 This gives `viewer` a new permission and gives `editor` one more column:
 

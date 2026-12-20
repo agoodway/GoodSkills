@@ -1,6 +1,6 @@
 # System roles in native mode
 
-System roles belong to the application and change only by migration. Customers' own roles are data. See [native-tenants.md](native-tenants.md).
+System roles belong to the application and change only by migration. Customers' own roles are data. See [native-tenants.md](native-tenants.md). If the instance still enforces Hasura rules, see [hasura-to-native.md](hasura-to-native.md#change-a-rule-before-the-switch) first.
 
 ## Add a role
 
@@ -49,7 +49,7 @@ mix authzura.gen.native_migration member_reads_body --repo MyApp.Repo \
   --permission member:public.note:select
 ```
 
-Other flags: `--role name`, `--table s.t`, `--relationship s.t:object:name`, `--drop`. There is no flag for functions. Write `{:tracked_function, "public.search"}` and `{:function_permission, "public.search", "member"}` steps by hand, with `to: %{}`.
+Other flags: `--role name`, `--table s.t`, `--relationship s.t:object:name`, `--function s.f`, `--function-permission s.f:role`, `--drop`, and `--prefix` for a schema other than `authzura`. Address flags can be repeated. To track a function or grant it to a role, set `to: %{}`. `--drop` with `--function` also drops its grants.
 
 | Operation | Must have           | May have                                                         |
 | --------- | ------------------- | ---------------------------------------------------------------- |
@@ -82,6 +82,18 @@ A stored filter or check is `{"v": 1, "where": expression}`. A stored preset is 
 - `exists` and relationships work only in system roles.
 - The rest of the native operators are in `deps/authzura/lib/authzura/sources/native/filter.ex`.
 
+## Review the rules in files
+
+```bash
+mix authzura.native.dump --repo MyApp.Repo --dir priv/policy
+```
+
+It writes `roles.json`, and one file for each tracked table and function. Commit them with each rule migration, so a review shows the rules as they are. Never edit them by hand. They change no rule. Look for secrets before you commit: a filter can hold literal values.
+
+- The directory must be empty or hold an earlier native dump. Do not use the directory of `mix authzura.metadata.dump`. Other `.json` files in its `tables/` and `functions/` folders are deleted.
+- `--check` writes nothing, prints `stale: <path>` for each file that differs, and exits 1. Run it [in CI](testing.md#check-the-rules-in-ci).
+- Tenant roles and assignments are not in the files.
+
 ## Remove a role
 
 Removing a role that is in use refuses with `:has_dependents`, also in a rollback. Nothing is deleted for you. A raw `DELETE` in SQL would remove the assignments without an audit record, so never use it.
@@ -106,6 +118,6 @@ Removing a role that is in use refuses with `:has_dependents`, also in a rollbac
    mix authzura.gen.native_migration remove_member --repo MyApp.Repo --role member --drop
    ```
 
-Other refusals mean the same as in [hasura-policy.md](hasura-policy.md#refusals).
+Two refusals exist only here. `:isolation`: the migration does not run at `read committed`. `:not_equivalent`: the native and Hasura rules differ, see [hasura-to-native.md](hasura-to-native.md#the-generated-check). The others mean the same as in [hasura-policy.md](hasura-policy.md#refusals).
 
 Further reading: <https://hexdocs.pm/authzura/native.html>

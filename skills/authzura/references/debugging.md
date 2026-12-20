@@ -14,11 +14,24 @@
 | `{:invalid_input, reason}`                      | The request's filter, sorting or id is malformed                           | Answer 400 and log the reason, which names the place                                                   |
 | `{:unsupported_query, reason}`                  | Your query has a shape Authzura cannot limit                               | Look it up in `Authzura.Error`                                                                         |
 | `{:unsupported_query, :preload_in_transaction}` | Preload inside your own transaction                                        | Move the read out. Or open a `REPEATABLE READ` transaction and pass `in_transaction: :trust_isolation` |
-| `:not_ready`                                    | No rules loaded yet, wrong `instance:`, or a role load failed              | `Authzura.status(MyApp.Authz)`                                                                         |
-| `:stale_permissions`                            | No successful check within `max_staleness`                                 | Read `last_error` in the status and fix the database access                                            |
+| `:not_ready`                                    | No rules loaded yet, wrong `instance:`, or a role load failed              | Look up `last_error` of `Authzura.status(MyApp.Authz)` [below](#why-a-load-failed)                     |
+| `:stale_permissions`                            | No successful check within `max_staleness`                                 | The same: look up `last_error`, and fix the cause                                                      |
 | `:stale`                                        | Native: `Authzura.Roles.update/2` or `delete/2` with an old `lock_version` | Load the role again and let the person decide                                                          |
 
 The full list is in `deps/authzura/lib/authzura/error.ex`. A wrong option name raises `NimbleOptions.ValidationError`. The functions with `!` raise `Authzura.Error`, whose `reason` is one of the above. Use them only where a crash is the right answer.
+
+## Why a load failed
+
+`last_error` in `Authzura.status(MyApp.Authz)`, and the log line `failed to load permissions`, name the kind of error. They never hold a statement or a value.
+
+| `last_error`                   | Cause                                                         | Do                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `:native_schema_not_installed` | The instance reads native rules, and their tables are missing | If the app enforces Hasura rules, restore its `source:`. Otherwise run the install migration, or correct the source's `prefix:` |
+| `:undefined_table`             | Hasura mode: this repo has no `hdb_catalog.hdb_metadata`      | Check the repo, and `repo:` in the source options                                                                               |
+| `:insufficient_privilege`      | The login lacks a grant                                       | Grants for [native mode](native-setup.md#install-the-schema) and [Hasura mode](hasura-policy.md#database-privileges)            |
+| `DBConnection.ConnectionError` | The database cannot be reached, or the pool is busy           | Check the connection                                                                                                            |
+
+Other PostgreSQL conditions appear under their own name. Before 0.2.0 most of them read `Postgrex.Error`. The telemetry field `error_class` has the same names on the native source, and `Postgrex.Error` on the Hasura source.
 
 ## Answer the client
 

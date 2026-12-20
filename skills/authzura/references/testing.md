@@ -126,7 +126,7 @@ end
 
 ## Check the rules in CI
 
-- Native mode has no check task. Assert `{:ok, []} = Authzura.diagnostics(MyApp.Authz)` in a test. It covers system roles, not tenant roles.
+- Native mode: `mix authzura.check --repo MyApp.Repo --native --strict` against a migrated database, and `mix authzura.native.dump --repo MyApp.Repo --dir priv/policy --check` if the app keeps the [readable copy](native-policy.md#review-the-rules-in-files). They cover system roles, not tenant roles. Before 0.2.0 neither exists: assert `{:ok, []} = Authzura.diagnostics(MyApp.Authz)` in a test.
 - Hasura mode: `mix authzura.check --repo MyApp.Repo --strict` against a migrated database. After the switch to migrations, also `mix authzura.metadata.dump --repo MyApp.Repo --dir priv/metadata --check`.
 
 Further reading: <https://hexdocs.pm/authzura/configuration.html#testing>

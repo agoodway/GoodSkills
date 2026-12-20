@@ -1,6 +1,6 @@
 # Set up native mode
 
-Authzura keeps roles, rules and assignments in its own `authzura` schema. Do not use the `mix authzura.metadata.*` tasks, `mix authzura.check` or `Authzura.Migration`. They are for Hasura mode.
+Authzura keeps roles, rules and assignments in its own `authzura` schema. Do not use the `mix authzura.metadata.*` tasks or `Authzura.Migration`, and never run `mix authzura.check` without `--native`. Those are for Hasura mode. To bring the rules of an app in Hasura mode along, start at [hasura-to-native.md](hasura-to-native.md).
 
 Add the dependency first. See [setup.md](setup.md#dependencies). PostgreSQL 18 is required.
 
@@ -49,7 +49,7 @@ end
 
 - Always pass `version:`. Without it, the same migration installs something else after a library update. When a library release brings a new schema version, add a new migration for it.
 - `down(version: 0)` refuses while roles, assignments or audit rows exist. `force: true` deletes them. Never use it in production.
-- Keep the migration in its transaction, at PostgreSQL's default isolation level. Do not set `@disable_ddl_transaction`.
+- Keep this migration and every rule migration in its transaction, at `read committed`, PostgreSQL's default isolation level. Another level is refused. Do not set `@disable_ddl_transaction`.
 - Give neither login `TRUNCATE`, or any right on `audit_events` beyond the one above.
 
 ## Grant rights on your own tables
@@ -117,7 +117,7 @@ children = [
 - Keep `max_staleness` finite. Native mode refuses `:infinity`.
 - `config :my_app, MyApp.Authz, ...` adds options per environment, as [the tests](testing.md#configuration) need.
 
-`Authzura.status(MyApp.Authz)` must show `ready?: true`. An empty policy is ready, and every role is refused until you add one.
+`Authzura.status(MyApp.Authz)` must show `ready?: true`. An empty policy is ready, and every role is refused until you add one. If it is not ready, look up `last_error` in [debugging.md](debugging.md#why-a-load-failed).
 
 Next: [system roles](native-policy.md), then [assignments](native-tenants.md).
 

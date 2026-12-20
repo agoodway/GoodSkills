@@ -6,13 +6,13 @@ Sessions and request filters differ between the modes. The calls that read and w
 
 A session is one role and its variables. Roles are never merged.
 
-| Mode                           | Build it with                                                                                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Native, `assignments: :table`  | `Authzura.Assignments.session/2`, see [native-tenants.md](native-tenants.md#build-the-session)                                                |
-| Native, background job         | `Authzura.Assignments.system_session/2`                                                                                                       |
-| Native, `assignments: :claims` | `Authzura.Session.new/2` with `aliases: :native`, from verified claims. Pass a system role's name, or a tenant role's UUID with its `tenant:` |
-| Hasura, from your own login    | `Authzura.Session.new/2`                                                                                                                      |
-| Hasura, from a JWT             | `Authzura.JWT.verify/2`                                                                                                                       |
+| Mode                           | Build it with                                                                                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Native, `assignments: :table`  | `Authzura.Assignments.session/2`, see [native-tenants.md](native-tenants.md#build-the-session)                                                                                                                |
+| Native, background job         | `Authzura.Assignments.system_session/2`                                                                                                                                                                       |
+| Native, `assignments: :claims` | `Authzura.Session.new/2` or `Authzura.JWT.verify/2`, from verified claims. Pass a system role's name, or to `new/2` a tenant role's UUID with its `tenant:`. Names with `x-authzura-` need `aliases: :native` |
+| Hasura, from your own login    | `Authzura.Session.new/2`                                                                                                                                                                                      |
+| Hasura, from a JWT             | `Authzura.JWT.verify/2`                                                                                                                                                                                       |
 
 ```elixir
 # Hasura mode
@@ -38,7 +38,7 @@ Authzura.JWT.verify(token,
 )
 ```
 
-It returns `{:ok, session}` or `{:error, reason}`. Answer an error with 401. An HMAC secret needs at least 32 bytes. A bad token never becomes an anonymous session. For native mode pass `mode: :identity`: it returns the verified claims, from which you take the subject and the tenant.
+It returns `{:ok, session}` or `{:error, reason}`. Answer an error with 401. An HMAC secret needs at least 32 bytes. A bad token never becomes an anonymous session. For native mode with `assignments: :table` pass `mode: :identity`: it returns the verified claims, from which you take the subject and the tenant.
 
 ## Choose the function
 

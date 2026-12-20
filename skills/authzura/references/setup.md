@@ -11,14 +11,16 @@ For native mode, do [native-setup.md](native-setup.md) first. It installs the sc
 ## Dependencies
 
 ```elixir
-{:authzura, "~> 0.1"},
+{:authzura, "~> 0.2.0"},
 # Only for Authzura.JWT:
 {:jose, "~> 1.11"},
-# Only for the migration generators:
+# Only for the migration generators and mix authzura.native.convert:
 {:igniter, "~> 0.8", only: [:dev, :test]},
 # Only to read a Hasura metadata directory (apply, convert):
 {:yaml_elixir, "~> 2.12"}
 ```
+
+For an app that already has Authzura, see [upgrading.md](upgrading.md).
 
 If you add `jose` or `igniter` after Authzura was compiled, its optional modules and tasks are missing. Rebuild it: `mix deps.clean authzura --build && mix deps.compile authzura`.
 
@@ -66,6 +68,6 @@ Nothing is installed in the database. Authzura reads the same metadata row Hasur
 4. List what Authzura cannot enforce: `mix authzura.check --repo MyApp.Repo --strict`. Add `--metadata-repo MyApp.MetadataRepo` for a separate database. Read every line. See [hasura-policy.md](hasura-policy.md#check-the-rules).
 5. Run the same command in CI against a migrated database.
 
-Keep changing rules the way you do now. Switch to migrations with [leaving-hasura.md](leaving-hasura.md).
+Keep changing rules the way you do now. To change them with migrations and retire the server, see [leaving-hasura.md](leaving-hasura.md). To move them to native mode, see [hasura-to-native.md](hasura-to-native.md).
 
 Further reading: <https://hexdocs.pm/authzura/configuration.html>, <https://hexdocs.pm/authzura/compatibility.html>

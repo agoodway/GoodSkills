@@ -21,6 +21,8 @@ A rule change is only a database write. Running nodes load it within `poll_inter
 
 **Hasura mode without `metadata: :migrations`:** fix the permission where you always change it, in Hasura or in the metadata directory. Fix the directory too, or the next apply brings the fault back.
 
+**While the app [moves to native mode](hasura-to-native.md):** the instance's `source:` decides which rules leak. Fix that side first. Before the switch, then fix the native side too, or the switch brings the leak back. While old and new nodes run side by side, both sides are in force: fix both at once.
+
 **Native mode, or migrations own the metadata:**
 
 1. Check out the commit that production runs. Point the repo at production with the deploy login. Generating only reads.
