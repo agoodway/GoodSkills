@@ -5,7 +5,7 @@ description: Multi-specialist collaborative code review using parallel subagents
 
 # Multi-Agent Work Review
 
-Execute a multi-specialist work review of recent changes. This skill is portable across Claude Code, OpenCode, and Codex: use the current runtime's native agent/subagent mechanism where available, and use Codex as the independent fresh-eyes reviewer where available.
+Execute a multi-specialist work review of recent changes. This skill is portable across Claude Code, OpenCode, and Codex: use the current runtime's native agent/subagent mechanism where available, and get a second opinion from a different AI agent installed on the machine (see [Second Opinion](#second-opinion-from-another-agent)).
 
 ## Arguments
 
@@ -19,13 +19,46 @@ The optional argument may be a file path, directory, feature area, or short revi
 
 Use these launch mechanisms depending on where the skill is running:
 
-| Runtime | Specialist Launch | Codex Fresh Eyes / Meta-Analysis |
-|---|---|---|
-| Claude Code | Use Task/Agent with matching agents from `agents/claude/` or `~/.claude/agents/` | Use `mcp__codex__codex` if available |
-| OpenCode | Use the Task tool with matching agents from `agents/opencode/` | Use `codex_codex` if available |
-| Codex | Spawn matching custom agents from `agents/codex/` when available; otherwise run specialist prompts directly | Use a separate Codex session when available; otherwise perform an explicit second-pass fresh-eyes review |
+| Runtime | Specialist Launch |
+|---|---|
+| Claude Code | Use Task/Agent with matching agents from `agents/claude/` or `~/.claude/agents/` |
+| OpenCode | Use the Task tool with matching agents from `agents/opencode/` |
+| Codex | Spawn matching custom agents from `agents/codex/` when available; otherwise run specialist prompts directly |
+| Any other agent | Use its own subagents when it has them; otherwise run specialist prompts directly |
 
 Do not fail the review only because one runtime lacks a named specialist. If a specialist agent is unavailable, run that specialist's prompt directly yourself and label the output with the intended specialist name.
+
+## Second Opinion From Another Agent
+
+The agent driving the review shares its own blind spots with every subagent it starts. Get the second opinion from a different agent: if Claude is driving, ask Codex, Grok or Antigravity; if Codex is driving, ask Claude, Grok or Antigravity; and so on.
+
+1. **Know which agent you are**, and leave it out.
+2. **Find the others.** Check for connected tools first, such as a Codex MCP server, then for installed commands:
+
+   ```bash
+   for c in claude codex grok agy gemini opencode cursor-agent copilot amp; do command -v "$c"; done
+   ```
+
+   The list is a starting point; use any other coding agent you find. Names can mislead: one command may be another agent under an alias, and some agents run several vendors' models. What counts is a different model, so check the version, help or model setting when unsure.
+3. **Pick one.** Follow the user's instructions or preferences if they name an agent or model. Otherwise prefer a model from a different vendor. For high-risk changes, ask two.
+4. **Run it read-only**, from the repository root, without interactive prompts, with standard input closed (`< /dev/null`) and with a time limit. Options change between versions, so check `--help` first:
+
+   | Agent | Read-only, one-shot command |
+   |---|---|
+   | Claude Code | `claude -p --permission-mode plan "<prompt>"` |
+   | Codex | `codex exec --sandbox read-only "<prompt>"` |
+   | Grok | `grok --permission-mode plan -p "<prompt>"` |
+   | Antigravity | `agy --mode plan --sandbox --print "<prompt>"` |
+   | OpenCode | `opencode run --agent plan "<prompt>"` |
+
+   Never use options that skip permissions or approve everything.
+5. **Move on if it fails.** When one is signed out, out of quota or does not answer in time, try the next. Do not install an agent, sign in or change its settings.
+
+Another agent sends code to its own provider. Do not include secrets, and do not use an agent the user or the project has ruled out.
+
+Treat the answer as evidence, not a verdict: open the cited code and confirm a finding before reporting it. Report disagreements instead of settling them silently. Always name the agent, and the model if known.
+
+If no other agent works, do the pass yourself in a fresh context, label it `Second pass (same agent)`, and say that no independent opinion was available.
 
 ## Available Review Agents
 
@@ -84,7 +117,7 @@ Include `system-architect` when changes span layers, introduce new boundaries, m
 
 Include `qa-cli-expert` when tests need to be run, coverage needs validation, or CI/test failures are part of the request.
 
-Always include a Codex Fresh Eyes perspective when a Codex tool/session is available. If no Codex integration exists, run the Codex Fresh Eyes prompt yourself as an explicit independent pass.
+Always include a Fresh Eyes perspective from another agent, as described in [Second Opinion](#second-opinion-from-another-agent).
 
 ## Phase 2: Parallel Specialist Analysis
 
@@ -123,7 +156,9 @@ Identify relevant test, lint, typecheck, coverage, or CI commands for this repos
 
 Evaluate changes for efficiency, database query optimization, unnecessary re-renders, algorithmic complexity, N+1 queries, unbounded work, cache risks, and scalability concerns. Use `postgres-expert` for database-heavy performance and `react-expert` or `ui-engineering-expert` for frontend rendering performance.
 
-#### Codex Fresh Eyes
+#### Fresh Eyes via Another Agent
+
+Start this with the specialists and do not share their findings with it. Tell it not to change files.
 
 Review git changes from scratch without specialist bias. Focus on overall design decisions, architectural consistency, alternative approaches, hidden assumptions, and anything that feels off. Identify patterns from similar codebases that might indicate future issues. Include `file:line` references where possible.
 
@@ -169,15 +204,15 @@ The synthesis pass must:
 - Preserve which specialist originally found each issue
 - Note unresolved disagreements or assumptions requiring verification
 
-## Phase 4: Codex Meta-Analysis
+## Phase 4: Adversarial Meta-Analysis
 
-Run a final Codex review when available:
+Give the combined findings to another agent, the same one that did Fresh Eyes or a second one if available:
 
 ```text
 Review this multi-specialist analysis. What patterns do you see differently? What risks were not considered? How would you re-prioritize these findings? Challenge the assumptions and provide alternative perspectives. Identify findings that are over-prioritized, under-prioritized, unsupported, or missing.
 ```
 
-If Codex is not available, perform this as a separate second-pass meta-analysis yourself and label it `Codex-style Meta-Analysis`.
+Check its objections against the code before changing a finding or its severity. If no other agent works, use the fallback in [Second Opinion](#second-opinion-from-another-agent).
 
 ## Phase 5: Final Report
 
@@ -190,8 +225,8 @@ Branch: [branch] | Files: [N] changed | Specialists: [list]
 SPECIALIST FINDINGS
 [Specialist Name]: [Key findings with file:line references]
 
-CODEX PERSPECTIVE
-[Independent Codex analysis or Codex-style analysis]
+SECOND OPINION: [agent and model, or "same agent, no other available"]
+[Independent findings, and where it disagrees with the specialists]
 
 CROSS-SPECIALIST INSIGHTS
 [Systemic issues, conflicts, or patterns spanning multiple domains]
@@ -237,7 +272,8 @@ Each specialist evaluates against these standards:
 ## Rules
 
 - Use parallel subagents when supported by the runtime; otherwise keep sequential specialist outputs separate
-- Codex Fresh Eyes is always included when Codex is available
+- A second opinion from an agent other than the one driving is always included when one is available
+- Other agents run read-only and never change files
 - Every finding must include a `file:line` reference unless the issue is repository-wide; repository-wide issues must include supporting file references
 - Every finding must include a suggested fix
 - Do not create td issues; this skill is standalone review only
